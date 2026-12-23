@@ -33,6 +33,12 @@ export function inferGoal(raw,extra=''){
  if(!goal||goal.length>500)return blocked('Give SmartHub a short goal.','What should the bot help you accomplish?');
  const parsedGuard=identifyGuard(goal),intent=parsedGuard?.masked??goal;
  const actionText=intent.replace(/\b(?:do not|don['’]t|never)\s+send(?:\s+(?:it|anything|the message))?\b/gi,'');
+ // Do not let a negated or preservation instruction become a positive action.
+ // The required-text predicate and explicit draft-only/no-external constraint
+ // are already supported boundaries; other negative modifiers need review.
+ const modifiers=actionText.replace(/\b(?:does not|doesn['’]t)\s+contain\b/gi,'contain').replace(/\bno external (?:actions|accounts|dispatch)\b/gi,'');
+ if(/\b(?:keep|preserve|retain|leave|avoid|skip|omit|without|no|not|never|don['’]t|doesn['’]t)\b/i.test(modifiers))
+   return blocked('I found a preservation or exclusion instruction. I will not guess which transformations it rules out.','State the positive operations you want, or use Advanced tools to explicitly select only the permitted stages.');
  if(EXTERNAL.test(actionText)||UNKNOWN.test(intent))return blocked('That request needs a capability outside the current local builder. Nothing has been generated.','Can a local draft, checklist, data transform or instrumental composer solve part of the goal?');
  const has=re=>re.test(intent);
  const musical=has(/\b(?:music|song|beat|instrumental|soundtrack|composer)\b/i);

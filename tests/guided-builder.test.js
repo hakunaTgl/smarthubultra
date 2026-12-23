@@ -63,3 +63,11 @@ test('required text remains data, never a requested operation',()=>{
  }
  assert.throws(()=>inferGoal('FAQ assistant','Malformed answer'));// caller must leave editor available
 });
+
+test('preservation or negative operations never become positive transformations',()=>{
+ for(const goal of ['Clean lines but keep duplicates; export JSON','Clean duplicates but do not remove any duplicate','Clean lines; preserve blank lines; export JSON','Sort lines but retain original order','Clean lines without sorting','Clean lines, don’t deduplicate','Clean lines, no numbering','Clean lines but leave whitespace unchanged','Clean lines, do not format JSON']){
+  assert.equal(inferGoal(goal).kind,'clarify',goal);
+ }
+ const normal=make('Clean lines; export JSON');assert.equal(executeWorkflow(normal.workflow,'Ready\nCancelled\nReady').output,JSON.stringify({type:'local_text',text:'Ready\nCancelled\nReady'}));
+ assert.equal(inferGoal('notification draft, do not send it').kind,'workflow');
+});
