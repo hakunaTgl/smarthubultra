@@ -32,15 +32,17 @@ export function inferGoal(raw,extra=''){
  const goal=typeof raw==='string'?raw.trim():'';
  if(!goal||goal.length>500)return blocked('Give SmartHub a short goal.','What should the bot help you accomplish?');
  const parsedGuard=identifyGuard(goal),intent=parsedGuard?.masked??goal;
- const actionText=intent.replace(/\b(?:do not|don['’]t|never)\s+send(?:\s+(?:it|anything|the message))?\b/gi,'');
+ // Only discard an entire, clearly bounded no-send clause. Never remove a
+ // partial negation and accidentally interpret its object as an action.
+ const actionText=intent.replace(/\b(?:do not|don['’]t|never)\s+send(?:\s+(?:it|anything|the message|a notification|notifications?|messages?))?(?=\s*(?:[.;,!?]|$))/gi,'');
  // Do not let a negated or preservation instruction become a positive action.
  // The required-text predicate and explicit draft-only/no-external constraint
  // are already supported boundaries; other negative modifiers need review.
  const modifiers=actionText.replace(/\b(?:does not|doesn['’]t)\s+contain\b/gi,'contain').replace(/\bno external (?:actions|accounts|dispatch)\b/gi,'');
  if(/\b(?:keep|preserve|retain|leave|avoid|skip|omit|without|no|not|never|don['’]t|doesn['’]t)\b/i.test(modifiers))
    return blocked('I found a preservation or exclusion instruction. I will not guess which transformations it rules out.','State the positive operations you want, or use Advanced tools to explicitly select only the permitted stages.');
- if(EXTERNAL.test(actionText)||UNKNOWN.test(intent))return blocked('That request needs a capability outside the current local builder. Nothing has been generated.','Can a local draft, checklist, data transform or instrumental composer solve part of the goal?');
- const has=re=>re.test(intent);
+ if(EXTERNAL.test(actionText)||UNKNOWN.test(actionText))return blocked('That request needs a capability outside the current local builder. Nothing has been generated.','Can a local draft, checklist, data transform or instrumental composer solve part of the goal?');
+ const has=re=>re.test(actionText);
  const musical=has(/\b(?:music|song|beat|instrumental|soundtrack|composer)\b/i);
  const data=has(/\b(?:json|payload|data\s+object)\b/i);
  const faq=has(/\b(?:faq|frequently asked questions|support answers?|question.answer)\b/i);
@@ -53,7 +55,7 @@ export function inferGoal(raw,extra=''){
  const draft=has(/\b(?:draft|notification|announcement)\b/i);
  const echo=has(/\b(?:echo|unchanged)\b/i);
  // A recognized guard may not mask an additional or unrepresentable branch.
- const markers=intent.match(/\b(?:if|unless|must\s+contain|require(?:d)?(?:\s+text)?|except|when)\b/gi)||[];
+ const markers=actionText.match(/\b(?:if|unless|must\s+contain|require(?:d)?(?:\s+text)?|except|when)\b/gi)||[];
  const requires=markers.length>0||has(/\b(?:doesn['’]t\s+contain|does\s+not\s+contain)\b/i);
  if(markers.length>1||has(/\b(?:else|unless|except)\b/i)||
     (requires&&has(/\b(?:or|and)\s+["“']/i))||

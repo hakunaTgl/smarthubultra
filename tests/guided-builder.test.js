@@ -71,3 +71,15 @@ test('preservation or negative operations never become positive transformations'
  const normal=make('Clean lines; export JSON');assert.equal(executeWorkflow(normal.workflow,'Ready\nCancelled\nReady').output,JSON.stringify({type:'local_text',text:'Ready\nCancelled\nReady'}));
  assert.equal(inferGoal('notification draft, do not send it').kind,'workflow');
 });
+
+test('complete no-send clauses cannot add a notification stage',()=>{
+ for(const exclusion of ['do not send a notification','do not send notifications','never send messages','do not send it']){
+  const plan=make('Clean lines; export JSON; '+exclusion);
+  assert.deepEqual(plan.workflow.steps.map(s=>s.kind),['clean','payload'],exclusion);
+  assert.equal(executeWorkflow(plan.workflow,' Ready ').output,JSON.stringify({type:'local_text',text:'Ready'}));
+ }
+ for(const exclusion of ['do not send a notification or email','do not send a welcome message','do not send it yet']){
+  assert.equal(inferGoal('Clean lines; export JSON; '+exclusion).kind,'clarify');
+ }
+ assert.deepEqual(make('notification draft, do not send it').workflow.steps.map(s=>s.kind),['notification']);
+});
