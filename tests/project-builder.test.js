@@ -25,3 +25,20 @@ test('failed case prevents generating a project',()=>assert.throws(()=>buildWork
 test('generated music project creates actual WAV and passes its tests',()=>{
  const p=buildMusicProject('Music Composer','Create instrumental','Make a song');const r=runProject(p,'Make a dance song');assert.ok(r.outputs.some(x=>x.endsWith('.wav')));assert.ok(JSON.parse(r.stdout).evidence.durationSeconds>10);
 });
+
+test('all twelve accepted large newline or multibyte fixtures are downloadable',()=>{
+ const echo={name:'Large fixture',steps:[{kind:'echo'}]};
+ for(const input of ['x'+'\n'.repeat(9999),'x'+'\u0000'.repeat(9999),'x'+'界'.repeat(9999)]){
+  const cases=Array.from({length:12},(_,i)=>({name:'case '+i,input,expected:input}));
+  const p=buildWorkflowProject(echo,cases);
+  const zip=zipProject(p);
+  assert.ok(zip.byteLength>500000);
+  assert.equal(Buffer.from(zip).readUInt32LE(0),0x04034b50);
+  assert.equal(Buffer.from(zip).readUInt32LE(zip.length-22),0x06054b50);
+ }
+});
+test('oversized or invalid project archive is rejected before download',()=>{
+ assert.throws(()=>zipProject({slug:'../escape',files:{'README.md':'x'}}),/Invalid project directory/);
+ assert.throws(()=>zipProject({slug:'large',files:{'note.txt':'x'.repeat(8*1024*1024+1)}}),/bounded export size/);
+ assert.throws(()=>zipProject({slug:'large',files:{'one.txt':'x'.repeat(7*1024*1024),'two.txt':'x'.repeat(7*1024*1024)}}),/bounded export size/);
+});

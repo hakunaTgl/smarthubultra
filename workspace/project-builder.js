@@ -35,15 +35,20 @@ export function buildMusicProject(name,goal,prompt){
 }
 // ZIP store (uncompressed), fixed bounded project paths, no dynamic code evaluation.
 const enc=new TextEncoder();
+// 12 fixtures can contain 10k input and 20k expected/output chars each.
+// JSON control-character escapes can require six bytes per character.
+const MAX_FILE_BYTES=8*1024*1024, MAX_ZIP_BYTES=12*1024*1024;
 function crc32(bytes){let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}return (crc^0xffffffff)>>>0}
 export function zipProject(project){
   const parts=[],central=[];let offset=0,centralSize=0;
+  if(typeof project.slug!=='string'||!/^[a-z0-9-]{1,50}$/.test(project.slug))throw Error('Invalid project directory.');
   const entries=Object.entries(project.files);
   if(!entries.length||entries.length>30)throw Error('Invalid project file count.');
   for(const [path,source] of entries){
     if(!/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(path)||path.split('/').some(p=>p==='.'||p==='..'))throw Error('Invalid project path.');
-    const name=enc.encode(project.slug+'/'+path),data=enc.encode(source),crc=crc32(data);
-    if(data.length>500000||offset+data.length>2000000)throw Error('Project size exceeds export limit.');
+    const name=enc.encode(project.slug+'/'+path),data=enc.encode(source);
+    if(data.length>MAX_FILE_BYTES||offset+data.length+30+name.length+centralSize+46+name.length+22>MAX_ZIP_BYTES)throw Error('Project exceeds the bounded export size; shorten the fixture data.');
+    const crc=crc32(data);
     const local=new Uint8Array(30+name.length),a=new DataView(local.buffer);
     a.setUint32(0,0x04034b50,true);a.setUint16(4,20,true);a.setUint32(14,crc,true);a.setUint32(18,data.length,true);a.setUint32(22,data.length,true);a.setUint16(26,name.length,true);local.set(name,30);
     const entry=new Uint8Array(46+name.length),b=new DataView(entry.buffer);
