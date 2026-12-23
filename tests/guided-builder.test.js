@@ -13,6 +13,7 @@ test('short goals select actual output rather than requiring configuration',()=>
   ['organize my tasks','  A\nB\nA ','1. A\n2. B'],
   ['welcome guests','Morgan','Welcome, Morgan!'],
   ['notification draft','Come at 7','Draft: Come at 7'],
+  ['notification draft, do not send it','Come at 7','Draft: Come at 7'],
   ['word count','Hi there','{"words":2,"characters":8,"lines":1}'],
   ['clean duplicates and sort and export JSON',' b\na\nb ','{"type":"local_text","text":"a\\nb"}'],
   ['format JSON','{"x":1}','{\n  "x": 1\n}']

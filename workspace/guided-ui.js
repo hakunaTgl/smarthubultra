@@ -6,7 +6,7 @@ const el=(tag,value)=>{const e=document.createElement(tag);if(value!==undefined)
 const field=(id,label,value)=>{const box=el('div'),l=el('label',label),t=el('textarea');l.htmlFor=id;t.id=id;t.rows=3;t.maxLength=label==='Input'?10000:20000;t.value=value;box.append(l,t);return {box,t};};
 let plan=null,cases=[],project=null,archive=null,media=null,epoch=0,selectedId=null;
 const savedKey='smarthub-guided-bots-v1';
-let savedRaw=null,saved=[];
+let savedRaw=null,saved=[],savedReadable=false;
 function status(message,error=false){$('guided-status').textContent=message;$('guided-status').className=error?'fail':'muted';}
 function clearAudio(){if(media){URL.revokeObjectURL(media);media=null;}$('guided-audio').pause();$('guided-audio').removeAttribute('src');$('guided-audio').load();$('guided-audio').hidden=true;}
 function clearResult(){project=archive=null;$('guided-download').disabled=true;$('guided-save').disabled=true;$('guided-result').hidden=true;$('guided-preview-out').textContent='';clearAudio();}
@@ -105,16 +105,17 @@ $('guided-model').addEventListener('click',async()=>{
 
 function renderSaved(){
  $('guided-saved-wrap').hidden=!saved.length;
- $('guided-saved').replaceChildren(...saved.map(x=>{const o=el('option',x.name);o.value=x.id;return o;}));
+ $('guided-saved').replaceChildren(...saved.map(x=>{const o=el('option',x.name+' · '+x.goal.slice(0,90));o.value=x.id;return o;}));
  if(selectedId)$('guided-saved').value=selectedId;
 }
 function loadSaved(){
  savedRaw=localStorage.getItem(savedKey);
  saved=savedRaw===null?[]:JSON.parse(savedRaw);
  if(!Array.isArray(saved)||saved.length>30||saved.some(x=>!x||typeof x.id!=='string'||typeof x.name!=='string'||typeof x.goal!=='string'||!x.plan))throw Error('Saved guided bots could not be read. Nothing changed.');
- renderSaved();
+ savedReadable=true;renderSaved();
 }
 function persistSaved(next){
+ if(!savedReadable)throw Error('Stored bots could not be validated. Reload or recover the existing records first.');
  if(localStorage.getItem(savedKey)!==savedRaw)throw Error('Another tab changed saved bots. Reload before saving.');
  const serialized=JSON.stringify(next);if(serialized.length>800000)throw Error('Saved bot storage is full. Export or remove an old bot.');
  localStorage.setItem(savedKey,serialized);
@@ -149,4 +150,4 @@ $('guided-open').addEventListener('click',()=>{
 $('guided-remove').addEventListener('click',()=>{
  try{const id=$('guided-saved').value;if(!id||!confirm('Remove this saved guided bot? Downloaded ZIPs will not be affected.'))return;persistSaved(saved.filter(x=>x.id!==id));if(selectedId===id)selectedId=null;status('Saved bot removed.');}catch(e){status(e.message,true);}
 });
-try{loadSaved()}catch(e){$('guided-saved-wrap').hidden=true;status(e.message,true);}
+try{loadSaved()}catch(e){savedReadable=false;saved=[];$('guided-saved-wrap').hidden=true;status(e.message,true);}

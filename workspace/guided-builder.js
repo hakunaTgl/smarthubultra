@@ -28,7 +28,8 @@ function identifyGuard(goal){
 export function inferGoal(raw,extra=''){
  const goal=typeof raw==='string'?raw.trim():'';
  if(!goal||goal.length>500)return blocked('Give SmartHub a short goal.','What should the bot help you accomplish?');
- if(EXTERNAL.test(goal)||UNKNOWN.test(goal))return blocked('That request needs a capability outside the current local builder. Nothing has been generated.','Can a local draft, checklist, data transform or instrumental composer solve part of the goal?');
+ const actionText=goal.replace(/\b(?:do not|don['’]t|never)\s+send(?:\s+(?:it|anything|the message))?\b/gi,'');
+ if(EXTERNAL.test(actionText)||UNKNOWN.test(goal))return blocked('That request needs a capability outside the current local builder. Nothing has been generated.','Can a local draft, checklist, data transform or instrumental composer solve part of the goal?');
  const has=re=>re.test(goal);
  const musical=has(/\b(?:music|song|beat|instrumental|soundtrack|composer)\b/i);
  const data=has(/\b(?:json|payload|data\s+object)\b/i);
@@ -129,7 +130,7 @@ export function suggestedCases(workflow){
 export function buildGuidedProject(plan,cases=plan.cases,rejections=plan.rejections){
  if(plan.kind==='music')return buildMusicProject(plan.name,plan.goal,plan.prompt);
  if(plan.kind!=='workflow')throw Error('Resolve the goal first.');
- const project=buildWorkflowProject(plan.workflow,cases,{fixtureOrigin:'guided examples (reviewed by project operator)',rejections:rejections??[]});
+ const project=buildWorkflowProject(plan.workflow,cases,{fixtureOrigin:'guided examples for the accepted plan',rejections:rejections??[]});
  return project;
 }
 export {STEPS,executeWorkflow};
