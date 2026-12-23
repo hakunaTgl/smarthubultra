@@ -65,14 +65,14 @@ export function inferGoal(raw,extra=''){
  const guard=parsedGuard?.value;
  if(requires&&!guard)return blocked('The condition is unclear.','What exact text must be present before the bot continues? Put it in double quotes after “must contain”.');
  if(musical){
-   if(data||faq||count||greeting||draft||requires||unique||sort||checklist)return blocked('The goal mixes music and text processing.','Which output do you want first: an instrumental track or a text workflow?');
+   if(data||faq||count||greeting||draft||requires||unique||sort||checklist||clean||echo)return blocked('The goal mixes music and text processing.','Which output do you want first: an instrumental track or a text workflow?');
    return {kind:'music',name:'Music Composer',goal,prompt:goal,summary:'Build a local instrumental composer that creates a playable WAV.',assumptions:['Instrumental only, with no vocals or live trend data.','Uses procedural composition, not a learned music model.'],stages:['Choose mood and tempo','Arrange melody, chords, bass and drums','Synthesize audio','Verify WAV structure and signal']};
  }
- if([faq,count,greeting,draft,echo].filter(Boolean).length>1 || (count&&checklist&&!data) || (echo&&(clean||unique||sort||requires)))
+ if([faq,count,greeting,draft,echo].filter(Boolean).length>1 || (checklist&&(count||greeting||draft||faq||echo)) || (echo&&(clean||unique||sort||requires)))
    return blocked('Several different outputs are requested.','Which output should the bot produce: a checklist, a draft, a welcome, an FAQ answer, or analytics?');
  const steps=[];
  const jsonFormat=has(/\b(?:format|validate|pretty.print)\s+json\b/i);
- if(jsonFormat&&(clean||unique||sort||checklist||faq||count||greeting||draft||requires))return blocked('JSON documents and line-by-line processing need different input contracts.','Should the input be a JSON document or plain text?');
+ if(jsonFormat&&(clean||unique||sort||checklist||faq||count||greeting||draft||requires||echo))return blocked('JSON documents and line-by-line processing need different input contracts.','Should the input be a JSON document or plain text?');
  if(jsonFormat)steps.push(step('json'));
  else {
   if(clean||unique||sort||checklist)steps.push(step('clean'));

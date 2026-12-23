@@ -83,3 +83,11 @@ test('complete no-send clauses cannot add a notification stage',()=>{
  }
  assert.deepEqual(make('notification draft, do not send it').workflow.steps.map(s=>s.kind),['notification']);
 });
+
+test('conflicting output requests clarify rather than silently dropping a stage',()=>{
+ for(const goal of ['Create a checklist and a notification draft','Create a checklist and a welcome message','Create a checklist and count words, export JSON','Create a checklist and echo unchanged','Create a checklist and FAQ assistant','Format JSON and echo unchanged','Create music and clean lines','Create music and echo unchanged']){
+  assert.equal(inferGoal(goal).kind,'clarify',goal);
+ }
+ assert.equal(executeWorkflow(make('Create a checklist').workflow,'Alice\nBob').output,'1. Alice\n2. Bob');
+ assert.equal(executeWorkflow(make('Create a notification draft').workflow,'Alice\nBob').output,'Draft: Alice\nBob');
+});
