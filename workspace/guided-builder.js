@@ -16,26 +16,25 @@ function step(kind,config=''){return {kind,config}}
 function blocked(message,question){return {kind:'clarify',message,question};}
 function describe(steps){return steps.map(({kind,config})=>LABELS[kind]+(config&&kind==='require-text'?': '+config:''));}
 function identifyGuard(goal){
- const m=goal.match(/(?:if\s+(?:it|the\s+(?:input|list|text))\s+(?:does\s+not|doesn['’]t)\s+contain|(?:must\s+contain|require(?:d)?\s+text|require))\s+["“']?([^"”'\s,.;!?]+)["”']?/i);
+ // Capture precisely one operand adjacent to a recognized condition.
+ const m=goal.match(/(\b(?:if\s+(?:it|the\s+(?:input|list|text))\s+(?:does\s+not|doesn['’]t)\s+contain|must\s+contain|require(?:d)?\s+text|require)\s+)("([^"\r\n]{1,120})"|“([^”\r\n]{1,120})”|([^"“”'\s,.;!?&+\/]+))/i);
  if(!m)return null;
- // Don't guess the first word of a multiword requirement.
- const quoted=goal.match(/(?:contain|require(?:d)?\s+text|require)\s+["“]([^"”\r\n]{1,120})["”]/i);
- if(quoted){
-  const after=goal.slice(quoted.index+quoted[0].length);
-  if(/^\s+(?:and|or)\b/i.test(after)&&!/^\s+and\s+(?:stop|export|package|sort|deduplicate|clean|format)\b/i.test(after))return null;
-  if(/^\s*[&+\/]/.test(after))return null;
-  return quoted[1];
- }
- const tail=goal.slice(m.index+m[0].length);
- if(/^\s+[a-z]/i.test(tail)&&!/^\s+(?:then|otherwise|and\s+(?:stop|export|package|sort|deduplicate|clean|format)|before|to\s+continue)\b/i.test(tail))return null;
- return m[1];
+ const value=m[3]??m[4]??m[5];
+ const after=goal.slice(m.index+m[0].length);
+ if(!value.trim()||/^\s*[&+\/]/.test(after))return null;
+ if(/^\s+(?:and|or)\b/i.test(after)&&!/^\s+and\s+(?:stop|halt|reject|block|export|package|sort|deduplicate|clean|format)\b/i.test(after))return null;
+ // Never truncate an unquoted multi-word requirement to its first word.
+ if(m[5]&&/^\s+[a-z]/i.test(after)&&!/^\s+(?:then|otherwise|and\s+(?:stop|halt|reject|block|export|package|sort|deduplicate|clean|format)|before|to\s+continue)\b/i.test(after))return null;
+ const from=m.index+m[1].length,to=m.index+m[0].length;
+ return {value,masked:goal.slice(0,from)+' '.repeat(to-from)+goal.slice(to)};
 }
 export function inferGoal(raw,extra=''){
  const goal=typeof raw==='string'?raw.trim():'';
  if(!goal||goal.length>500)return blocked('Give SmartHub a short goal.','What should the bot help you accomplish?');
- const actionText=goal.replace(/\b(?:do not|don['’]t|never)\s+send(?:\s+(?:it|anything|the message))?\b/gi,'');
- if(EXTERNAL.test(actionText)||UNKNOWN.test(goal))return blocked('That request needs a capability outside the current local builder. Nothing has been generated.','Can a local draft, checklist, data transform or instrumental composer solve part of the goal?');
- const has=re=>re.test(goal);
+ const parsedGuard=identifyGuard(goal),intent=parsedGuard?.masked??goal;
+ const actionText=intent.replace(/\b(?:do not|don['’]t|never)\s+send(?:\s+(?:it|anything|the message))?\b/gi,'');
+ if(EXTERNAL.test(actionText)||UNKNOWN.test(intent))return blocked('That request needs a capability outside the current local builder. Nothing has been generated.','Can a local draft, checklist, data transform or instrumental composer solve part of the goal?');
+ const has=re=>re.test(intent);
  const musical=has(/\b(?:music|song|beat|instrumental|soundtrack|composer)\b/i);
  const data=has(/\b(?:json|payload|data\s+object)\b/i);
  const faq=has(/\b(?:faq|frequently asked questions|support answers?|question.answer)\b/i);
@@ -48,14 +47,14 @@ export function inferGoal(raw,extra=''){
  const draft=has(/\b(?:draft|notification|announcement)\b/i);
  const echo=has(/\b(?:echo|unchanged)\b/i);
  // A recognized guard may not mask an additional or unrepresentable branch.
- const markers=goal.match(/\b(?:if|unless|must\s+contain|require(?:d)?(?:\s+text)?|except|when)\b/gi)||[];
+ const markers=intent.match(/\b(?:if|unless|must\s+contain|require(?:d)?(?:\s+text)?|except|when)\b/gi)||[];
  const requires=markers.length>0||has(/\b(?:doesn['’]t\s+contain|does\s+not\s+contain)\b/i);
  if(markers.length>1||has(/\b(?:else|unless|except)\b/i)||
     (requires&&has(/\b(?:or|and)\s+["“']/i))||
     (requires&&has(/\b(?:or)\b/i))||
     (has(/\bif\b/i)&&!has(/\b(?:stop|halt|reject|block)\b/i)))
    return blocked('The goal has multiple or unsupported conditions. I cannot safely reduce them to one guard.','Describe one exact required-text rule first, or use Advanced tools to specify all of the conditions.');
- const guard=identifyGuard(goal);
+ const guard=parsedGuard?.value;
  if(requires&&!guard)return blocked('The condition is unclear.','What exact text must be present before the bot continues? Put it in double quotes after “must contain”.');
  if(musical){
    if(data||faq||count||greeting||draft||requires||unique||sort||checklist)return blocked('The goal mixes music and text processing.','Which output do you want first: an instrumental track or a text workflow?');

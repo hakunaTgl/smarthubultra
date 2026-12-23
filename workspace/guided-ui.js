@@ -10,10 +10,10 @@ let savedRaw=null,saved=[],savedReadable=false;
 function status(message,error=false){$('guided-status').textContent=message;$('guided-status').className=error?'fail':'muted';}
 function clearAudio(){if(media){URL.revokeObjectURL(media);media=null;}$('guided-audio').pause();$('guided-audio').removeAttribute('src');$('guided-audio').load();$('guided-audio').hidden=true;}
 function clearResult(){project=archive=null;$('guided-download').disabled=true;$('guided-save').disabled=true;$('guided-result').hidden=true;$('guided-preview-out').textContent='';clearAudio();}
-function invalidate(){epoch++;selectedId=null;plan=null;cases=[];clearResult();$('guided-plan').hidden=true;$('guided-faq-wrap').hidden=true;status('');}
+function invalidate(hideFaq=true){epoch++;selectedId=null;plan=null;cases=[];clearResult();$('guided-plan').hidden=true;if(hideFaq)$('guided-faq-wrap').hidden=true;status('');}
 function list(id,items){$(id).replaceChildren(...items.map(s=>el('li',s)));}
 function showPlan(p,restored=null){
- clearResult();plan=p;cases=[];$('guided-plan').hidden=false;
+ clearResult();plan=p;cases=[];$('guided-plan').hidden=false;$('guided-faq-wrap').hidden=!(p.kind==='workflow'&&p.workflow.steps.some(s=>s.kind==='support'));
  $('guided-title').textContent=p.name;$('guided-summary').textContent=p.summary;list('guided-stages',p.stages);list('guided-assumptions',p.assumptions);
  $('guided-fixtures').replaceChildren();$('guided-negative').textContent='';
  $('guided-tests').hidden=p.kind!=='workflow';$('guided-review').checked=false;
@@ -33,14 +33,16 @@ function showPlan(p,restored=null){
  status('Plan ready. Check the interpretation, then build.');
 }
 function suggest(){
- invalidate();
+ invalidate(false);
  try{
-  const p=inferGoal($('guided-goal').value,$('guided-faq').value);
+  const goal=$('guided-goal').value;
+  $('guided-faq-wrap').hidden=!inferGoal(goal,'').needsFaq;
+  const p=inferGoal(goal,$('guided-faq').value);
   if(p.kind==='clarify'){$('guided-faq-wrap').hidden=!p.needsFaq;status(p.message+' '+p.question,true);return;}
   showPlan(p);
  }catch(e){status(e.message,true);}
 }
-$('guided-goal').addEventListener('input',invalidate);
+$('guided-goal').addEventListener('input',()=>invalidate());
 $('guided-faq').addEventListener('input',()=>{epoch++;plan=null;clearResult();$('guided-plan').hidden=true;status('Select “Make a plan” when the answers are ready.');});
 $('guided-suggest').addEventListener('click',suggest);
 document.querySelectorAll('[data-guide-example]').forEach(b=>b.addEventListener('click',()=>{$('guided-goal').value=b.dataset.guideExample;suggest();}));
@@ -134,6 +136,7 @@ $('guided-open').addEventListener('click',()=>{
  try{
   const record=saved.find(x=>x.id===$('guided-saved').value);if(!record)throw Error('Choose a saved bot.');
   invalidate();$('guided-goal').value=record.goal;$('guided-faq').value=record.faq||'';
+  $('guided-faq-wrap').hidden=!inferGoal(record.goal,'').needsFaq;
   const fresh=inferGoal(record.goal,record.faq||'');
   if(fresh.kind!==record.plan.kind||fresh.kind==='clarify')throw Error('This saved bot needs a fresh plan.');
   if(fresh.kind==='workflow'){
@@ -145,7 +148,7 @@ $('guided-open').addEventListener('click',()=>{
   }
   selectedId=record.id;showPlan(fresh,record.cases);
   status('Saved plan opened. Review and build again to verify the current code.');
- }catch(e){invalidate();status(e.message,true);}
+ }catch(e){invalidate(false);status(e.message,true);}
 });
 $('guided-remove').addEventListener('click',()=>{
  try{const id=$('guided-saved').value;if(!id||!confirm('Remove this saved guided bot? Downloaded ZIPs will not be affected.'))return;persistSaved(saved.filter(x=>x.id!==id));if(selectedId===id)selectedId=null;status('Saved bot removed.');}catch(e){status(e.message,true);}
