@@ -20,9 +20,14 @@ function identifyGuard(goal){
  if(!m)return null;
  // Don't guess the first word of a multiword requirement.
  const quoted=goal.match(/(?:contain|require(?:d)?\s+text|require)\s+["“]([^"”\r\n]{1,120})["”]/i);
- if(quoted)return quoted[1];
+ if(quoted){
+  const after=goal.slice(quoted.index+quoted[0].length);
+  if(/^\s+(?:and|or)\b/i.test(after)&&!/^\s+and\s+(?:stop|export|package|sort|deduplicate|clean|format)\b/i.test(after))return null;
+  if(/^\s*[&+\/]/.test(after))return null;
+  return quoted[1];
+ }
  const tail=goal.slice(m.index+m[0].length);
- if(/^\s+[a-z]/i.test(tail)&&!/^\s+(?:then|otherwise|or|and\s+stop|before|to\s+continue)\b/i.test(tail))return null;
+ if(/^\s+[a-z]/i.test(tail)&&!/^\s+(?:then|otherwise|and\s+(?:stop|export|package|sort|deduplicate|clean|format)|before|to\s+continue)\b/i.test(tail))return null;
  return m[1];
 }
 export function inferGoal(raw,extra=''){
@@ -42,7 +47,14 @@ export function inferGoal(raw,extra=''){
  const greeting=has(/\b(?:welcome|greet\w*)\b/i);
  const draft=has(/\b(?:draft|notification|announcement)\b/i);
  const echo=has(/\b(?:echo|unchanged)\b/i);
- const requires=has(/\b(?:must\s+contain|require(?:d)?\s+text|require|unless|stop\s+if|doesn['’]t\s+contain|does\s+not\s+contain)\b/i);
+ // A recognized guard may not mask an additional or unrepresentable branch.
+ const markers=goal.match(/\b(?:if|unless|must\s+contain|require(?:d)?(?:\s+text)?|except|when)\b/gi)||[];
+ const requires=markers.length>0||has(/\b(?:doesn['’]t\s+contain|does\s+not\s+contain)\b/i);
+ if(markers.length>1||has(/\b(?:else|unless|except)\b/i)||
+    (requires&&has(/\b(?:or|and)\s+["“']/i))||
+    (requires&&has(/\b(?:or)\b/i))||
+    (has(/\bif\b/i)&&!has(/\b(?:stop|halt|reject|block)\b/i)))
+   return blocked('The goal has multiple or unsupported conditions. I cannot safely reduce them to one guard.','Describe one exact required-text rule first, or use Advanced tools to specify all of the conditions.');
  const guard=identifyGuard(goal);
  if(requires&&!guard)return blocked('The condition is unclear.','What exact text must be present before the bot continues? Put it in double quotes after “must contain”.');
  if(musical){

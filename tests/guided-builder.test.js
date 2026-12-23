@@ -39,7 +39,7 @@ test('conditional goal preserves the required gate, output contract and held-out
 });
 test('quoted condition, unknown requirements, and ambiguous outputs are explicit',()=>{
  const p=make('Clean duplicates; must contain "Ready to go"; export JSON');assert.equal(p.workflow.steps[1].config,'Ready to go');
- for(const goal of ['magic bot','make a song and send it','welcome guests and sends messages automatically','music AI makes trending songs','predict trends in music','make a checklist and count words','clean lines unless ready','make music with vocals','must contain Ready to go'])assert.equal(inferGoal(goal).kind,'clarify',goal);
+ for(const goal of ['magic bot','make a song and send it','welcome guests and sends messages automatically','music AI makes trending songs','predict trends in music','make a checklist and count words','clean lines unless ready','make music with vocals','must contain Ready to go','Clean lines; must contain "Ready" and must contain "Approved"; export JSON','Must contain "Ready" and stop if it contains "Cancelled"; export JSON','Must contain "Ready" and "Approved"; export JSON','Must contain Ready or Approved; export JSON','Must contain "Ready" and Approved; export JSON','Must contain "Ready" & "Approved"; export JSON','If it doesn’t contain Soundcheck, then draft a notification','Sort lines when approved'])assert.equal(inferGoal(goal).kind,'clarify',goal);
  assert.equal(inferGoal('FAQ assistant').needsFaq,true);
  const faq=inferGoal('FAQ assistant','What time? | Seven');const f={...faq,...suggestedCases(faq.workflow)};assert.equal(executeWorkflow(f.workflow,'what time?').output,'Seven');assert.ok(buildGuidedProject(f).files['workflow.json']);
 });
