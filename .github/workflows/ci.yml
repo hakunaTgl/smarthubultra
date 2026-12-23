@@ -29,6 +29,8 @@ jobs:
           path: audit-report.md
       - name: Lint
         run: npm run lint
+      - name: Verify workspace execution
+        run: npm run test:workspace
       - name: Build
         run: npm run build
       - name: Upload build artifact
