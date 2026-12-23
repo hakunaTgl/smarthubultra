@@ -140,7 +140,12 @@ export function suggestedCases(workflow){
    while(config.split('\n').some(x=>x.split('|')[0].trim().toLowerCase()===missing.toLowerCase()))missing+='?';
    inputs=[question,missing];
  }
- if(guard)inputs=inputs.map(x=>guard.config+'\n'+x);
+ if(guard){
+  // A line-cleaning stage trims edges. Keep exact leading/trailing guard
+  // whitespace inside a non-whitespace line when making positive examples.
+  const sample=guard.config===guard.config.trim()?guard.config:'Example:'+guard.config+':end';
+  inputs=inputs.map(x=>sample+'\n'+x);
+ }
  const cases=inputs.map((input,i)=>({name:'Example '+(i+1),input,expected:reference(input,steps)}));
  const rejections=[];
  if(guard){

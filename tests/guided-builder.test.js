@@ -99,3 +99,13 @@ test('unsupported explicit sort direction is clarified instead of ignored',()=>{
  const ascending=make('Sort lines A to Z; export JSON');
  assert.equal(executeWorkflow(ascending.workflow,'Zulu\nAlpha').output,JSON.stringify({type:'local_text',text:'Alpha\nZulu'}));
 });
+
+test('generated examples preserve exact whitespace in a required-text guard',()=>{
+ for(const literal of [' Ready ',' Ready','Ready ','\tReady\t']){
+  const plan=make('Clean lines; must contain "'+literal+'"; export JSON');
+  assert.equal(plan.workflow.steps.find(s=>s.kind==='require-text').config,literal);
+  for(const c of plan.cases){const r=executeWorkflow(plan.workflow,c.input);assert.equal(r.status,'executed');assert.equal(r.output,c.expected)}
+  assert.ok(buildGuidedProject(plan).files['tests/rejections.json']);
+  assert.equal(executeWorkflow(plan.workflow,'Missing').status,'blocked');
+ }
+});
