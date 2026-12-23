@@ -15,7 +15,7 @@ const creators={
   payload: {label:'Create JSON data payload',run:s=>JSON.stringify({type:'local_text',text:s})},
   'require-text': {label:'Require text',run:(s,c)=>{if(!s.includes(c))fail('Required text was not present.');return s}},
 };
-export const STEPS=Object.freeze({...Object.fromEntries(Object.entries(TEMPLATES).map(([id,t])=>[id,t.label])),...Object.fromEntries(Object.entries(creators).map(([id,t])=>[id,t.label]))});
+export const STEPS=Object.freeze({...Object.fromEntries(Object.entries(TEMPLATES).filter(([id])=>id!=='music').map(([id,t])=>[id,t.label])),...Object.fromEntries(Object.entries(creators).map(([id,t])=>[id,t.label]))});
 export function normalizeWorkflow(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw)) fail('Invalid workflow.');
   const name=str(raw.name,70,'Workflow name').trim();

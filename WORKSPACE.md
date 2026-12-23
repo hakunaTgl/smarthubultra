@@ -41,3 +41,30 @@ do not publish the repository root, test sources, logs or local model server.
 Existing redirects and manifest are included in the build. Legacy pages compile
 but Firebase authentication and external integrations remain unverified.
 Use a reviewed GitHub branch and Netlify Deploy Preview before publishing.
+
+## Music composer
+
+The Music composer is a local procedural instrumental generator, not a learned
+music model or live trend analyzer. Existing music-named bots using text
+analytics can be switched in place; historical failures are retained. Each run
+creates a new seeded 8-bar arrangement and verifies its PCM WAV header, duration,
+non-silence and bounded amplitude. The receipt stores the score; WAV is rebuilt
+on replay and downloadable. Human listening quality and commercial originality
+are not certified by a structural pass. No cloud audio calls.
+
+## Agent Project Builder
+
+Creates a complete modular Node.js source project from a tested supported
+workflow or procedural music agent: architecture document, launch CLI, reusable
+runtime modules, config, independent fixtures, test script, and browser
+verification receipt. View the actual source in the browser and export a ZIP.
+The source bundle is generated from the tested runtime modules using
+`node scripts/sync-project-sources.js`; tests enforce exact source parity
+and run the generated projects as separate Node processes. Arbitrary task
+integrations still require a new capability implementation; the hosted site
+does not pretend to generate unrestricted code through a model.
+
+History has size limits and explicit export-first clear controls; clearing
+requires confirmation and preserves saved definitions. Stale tab saves are
+rejected based on the stored snapshot. The Netlify build omits the internal
+System Test diagnostic page.

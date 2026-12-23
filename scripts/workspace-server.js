@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import {planWithModel} from './model-planner.js';
 const files = new Map([['/','index.html'],['/index.html','index.html'],['/workspace/index.html','index.html'],['/studio.css','studio.css'],['/workspace/studio.css','studio.css'],['/studio.js','studio.js'],['/workspace/studio.js','studio.js'],['/engine.js','engine.js'],['/workspace/engine.js','engine.js']]);
-for (const name of ["workflow.js","workflow-ui.js"]) {files.set("/"+name,name);files.set("/workspace/"+name,name);}
+for (const name of ["workflow.js","workflow-ui.js","music.js","project-ui.js","project-builder.js","project-sources.js"]) {files.set("/"+name,name);files.set("/workspace/"+name,name);}
 const mime = {html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8'};
 const port = Number(process.env.PORT || 4177);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
@@ -32,7 +32,7 @@ createServer(async(req,res)=>{
   try {
     let data=await readFile(new URL('../workspace/'+file,import.meta.url));
     if(file==='index.html')data=Buffer.from(data.toString('utf8').replace('</head>','<meta name="local-planner" content="enabled"></head>'));
-    res.writeHead(200,{'Content-Type':mime[file.split('.').pop()],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
+    res.writeHead(200,{'Content-Type':mime[file.split('.').pop()],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
     res.end(req.method==='HEAD'?undefined:data);
   } catch {res.writeHead(500).end('Workspace asset unavailable');}
 }).listen(port,'127.0.0.1',()=>console.log('Smart Hub Ultra local workspace: http://127.0.0.1:'+port));

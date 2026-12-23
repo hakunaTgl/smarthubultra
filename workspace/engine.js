@@ -1,4 +1,5 @@
 export const TEMPLATES = Object.freeze({
+  music: { label: 'Music composer (instrumental)', description: 'Create a playable procedural instrumental WAV. No vocals, learned music model or live trend data.' },
   echo: { label: 'Echo', description: 'Return the input unchanged.' },
   greeting: { label: 'Greeting', description: 'Use the supplied name in a welcome message.' },
   analytics: { label: 'Text analytics', description: 'Count words, characters and nonempty lines.' },
@@ -31,6 +32,7 @@ export function executeBot(raw, input) {
   text(input, 10000, 'Input');
   const clean = input.trim();
   switch (bot.template) {
+    case 'music': fail('Select Music composer in Bot Studio for audio generation.');
     case 'echo': return input;
     case 'greeting': return 'Welcome, ' + clean + '!';
     case 'analytics': return JSON.stringify({ words: clean.split(/\s+/u).length, characters: Array.from(input).length, lines: input.split(/\r?\n/).filter(x => x.trim()).length });

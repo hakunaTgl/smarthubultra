@@ -13,7 +13,7 @@ function load(){
 function save(next){
   if(localStorage.getItem(key)!==raw)throw Error('Another tab changed your workspace. Reload before saving.');
   const serialized=JSON.stringify(next);
-  if(serialized.length>1800000)throw Error('Workspace storage limit reached. Export evidence or remove old workflows before saving.');
+  if(serialized.length>1800000)throw Error('Workspace storage limit reached. Export evidence, then clear test history or remove old workflows before saving.');
   localStorage.setItem(key,serialized);
   if(localStorage.getItem(key)!==serialized)throw Error('Storage verification failed.');
   raw=serialized;state=next;
@@ -21,7 +21,7 @@ function save(next){
 function guard(fn){try{fn()}catch(e){status(e.message,true)}}
 const B=(text,fn)=>{const e=E('button',text);e.type='button';e.addEventListener('click',()=>guard(fn));return e};
 function download(name,data){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=E('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function invalidate(){latest=null;$('wf-payload').disabled=true;$('wf-verdict').textContent='Not verified for current draft';$('wf-results').replaceChildren();$('wf-verdict').className='muted'}
+function invalidate(){latest=null;$('wf-payload').disabled=true;$('wf-project').disabled=true;$('wf-verdict').textContent='Not verified for current draft';$('wf-results').replaceChildren();$('wf-verdict').className='muted'}
 function drawStages(){
   const target=$('wf-stages');target.replaceChildren();
   stages.forEach((s,i)=>{
@@ -59,7 +59,7 @@ function showReport(r){
   $('wf-results').replaceChildren();
   $('wf-verdict').textContent=r.successRate+'% verified · '+r.counts.pass+' passed / '+r.counts.fail+' failed / '+r.counts.blocked+' blocked';
   $('wf-verdict').className=r.successRate===100?'pass':'fail';
-  $('wf-payload').disabled=r.successRate!==100;
+  $('wf-payload').disabled=r.successRate!==100;$('wf-project').disabled=r.successRate!==100;
   for(const c of r.checks){
     const card=E('article',undefined,'receipt');
     card.append(E('strong',c.verdict.toUpperCase()+' · '+c.name,c.verdict==='pass'?'pass':'fail'),E('pre','Expected: '+c.expected+'\nActual: '+(c.output??'No output')+'\n'+c.trace.map(t=>'Stage '+t.stage+' ('+t.kind+'): '+t.status+(t.reason?' · '+t.reason:'')).join('\n')));
@@ -109,6 +109,9 @@ try{
   $('wf-save').addEventListener('click',()=>guard(()=>{const w={...current(),cases:normalizeCases(cases),id:editing??crypto.randomUUID()};if(!editing&&state.workflows.length>=50)throw Error('Maximum 50 saved workflows.');save({...state,workflows:[w,...state.workflows.filter(x=>x.id!==w.id)]});editing=w.id;list();status('Workflow and test cases saved. Run the tests to verify.')}));
   $('wf-run').addEventListener('click',()=>guard(()=>{invalidate();const r=runSuite(current(),cases);save({...state,reports:[r,...state.reports].slice(0,30)});latest=r;showReport(r);list();status('Recorded test suite. Success is based on exact expected results.');}));
   $('wf-payload').addEventListener('click',()=>guard(()=>{if(!latest)throw Error('Run tests first.');download('verified-workflow-payload.json',successfulPayload(latest));status('Verified result payload exported. Nothing sent or executed externally.')}));
+  $('wf-project').addEventListener('click',()=>guard(()=>{if(!latest)throw Error('Run tests first.');successfulPayload(latest);document.dispatchEvent(new CustomEvent('smarthub-project-from-workflow',{detail:{workflow:latest.workflow,cases:latest.checks.map(({name,input,expected})=>({name,input,expected}))}}));}));
+  $('wf-clear').addEventListener('click',()=>guard(()=>{if(!confirm('Clear all workflow test receipts? Saved workflows remain. Export evidence first if needed.'))return;save({...state,reports:[]});invalidate();list();status('Test history cleared. Saved workflows retained.')}));
+  window.addEventListener('storage',e=>{if(e.key===key&&e.newValue!==raw)status('Another tab changed this workspace. Reload before saving.',true)});
   $('wf-export').addEventListener('click',()=>guard(()=>download('workflow-evidence.json',{version:2,...state})));
   drawStages();drawCases();list();invalidate();
 }catch(e){status(e.message,true);document.querySelectorAll('#workflow-lab button,#workflow-lab input,#workflow-lab textarea,#workflow-lab select').forEach(x=>x.disabled=true)}
