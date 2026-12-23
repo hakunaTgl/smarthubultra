@@ -68,3 +68,19 @@ History has size limits and explicit export-first clear controls; clearing
 requires confirmation and preserves saved definitions. Stale tab saves are
 rejected based on the stored snapshot. The Netlify build omits the internal
 System Test diagnostic page.
+
+## Create from an idea
+Start with a few words (music bot, organize my tasks, welcome guests, clean
+duplicates and export JSON, FAQ assistant). A bounded planner proposes
+capabilities, an ordered workflow and explicit assumptions. For FAQs it asks
+for real question/answer pairs rather than inventing them. Unknown or external
+actions are not silently implemented. Review or edit the generated example
+outputs, then build and test the bot. Expected rejection checks verify optional
+required-text and JSON guards, including exported CLI exit status. Test a fresh
+input, play a generated instrumental, inspect files or download the complete
+codebase. Save accepted guided plans locally, and rebuild them on reopening.
+Generated fixtures are examples based on the reviewed plan, not independent
+real-world acceptance criteria. The optional local Ollama suggestion is held
+against the original generated example outputs and rejection checks; it is not
+enabled on the hosted website and no real model success is claimed.
+Advanced tools retain the existing browser-local storage and workflows.

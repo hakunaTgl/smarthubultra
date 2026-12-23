@@ -1,4 +1,4 @@
-import {normalizeWorkflow,normalizeCases,runSuite,successfulPayload,STEPS} from './workflow.js';
+import {normalizeWorkflow,normalizeCases,runSuite,successfulPayload,executeWorkflow,STEPS} from './workflow.js';
 import {compose,renderWav,verifyWav} from './music.js';
 import {RUNTIME_SOURCES} from './project-sources.js';
 const json=x=>JSON.stringify(x,null,2)+'\n';
@@ -12,16 +12,26 @@ const base=(name,goal,architecture,run,test)=>{
   };
   return files;
 };
-export function buildWorkflowProject(raw,cases){
+export function buildWorkflowProject(raw,cases,{fixtureOrigin="independent expected outputs from the project designer",rejections=[]}={}){
   const workflow=normalizeWorkflow(raw),fixtures=normalizeCases(cases);
   const receipt=runSuite(workflow,fixtures);successfulPayload(receipt);
+  if(!Array.isArray(rejections)||rejections.length>8)throw Error('Use at most eight rejection checks.');
+  const negative=rejections.map(c=>{
+    if(!c||typeof c.name!=='string'||!c.name.trim()||c.name.length>70||typeof c.input!=='string'||!c.input.trim()||c.input.length>10000||
+       !Number.isInteger(c.stage)||c.stage<1||c.stage>workflow.steps.length)throw Error('Invalid rejection check.');
+    const r=executeWorkflow(workflow,c.input);
+    if(r.status!=='blocked'||r.output!==null||r.trace.length!==c.stage||r.trace.at(-1).status!=='blocked')throw Error('Expected rejection failed: '+c.name);
+    return {name:c.name,input:c.input,stage:c.stage};
+  });
   const stages=workflow.steps.map((s,i)=>(i+1)+'. '+STEPS[s.kind]).join('\n');
-  const architecture='# Architecture\n\nUser goal → validated configuration → bounded stages → checked output → result.\n\n'+stages+'\n\nContracts: one to eight local stages; validate input/config; halt at first blocked stage; no external actions.\n\nRun: `node src/cli.js "your input"` (or pipe multiline text into stdin).\n\nTests: '+fixtures.length+' independent expected outputs from the project designer.\n';
+  const architecture='# Architecture\n\nUser goal → validated configuration → bounded stages → checked output → result.\n\n'+stages+'\n\nContracts: one to eight local stages; validate input/config; halt at first blocked stage; no external actions.\n\nRun: `node src/cli.js "your input"` (or pipe multiline text into stdin).\n\nTests: '+fixtures.length+' '+fixtureOrigin+'; '+negative.length+' expected rejection checks.\n';
   const cli=`import fs from 'node:fs';\nimport {executeWorkflow} from './workflow.js';\nconst spec=JSON.parse(fs.readFileSync(new URL('../workflow.json',import.meta.url),'utf8'));\ntry{const input=process.argv.length>2?process.argv.slice(2).join(' '):fs.readFileSync(0,'utf8');const result=executeWorkflow(spec,input);if(result.status!=='executed')throw Error(JSON.stringify(result.trace));process.stdout.write(result.output+'\\n');}catch(e){console.error(e.message);process.exitCode=1;}\n`;
-  const test=`import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport fs from 'node:fs';\nimport {executeWorkflow} from '../src/workflow.js';\nconst spec=JSON.parse(fs.readFileSync(new URL('../workflow.json',import.meta.url)));\nconst fixtures=JSON.parse(fs.readFileSync(new URL('./fixtures.json',import.meta.url)));\nfor (const c of fixtures)test(c.name,()=>{const r=executeWorkflow(spec,c.input);assert.equal(r.status,'executed');assert.equal(r.output,c.expected)});\ntest('empty input rejected',()=>assert.throws(()=>executeWorkflow(spec,'')));\n`;
+  const test=`import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport fs from 'node:fs';\nimport {executeWorkflow} from '../src/workflow.js';\nconst spec=JSON.parse(fs.readFileSync(new URL('../workflow.json',import.meta.url)));\nconst fixtures=JSON.parse(fs.readFileSync(new URL('./fixtures.json',import.meta.url)));\nfor (const c of fixtures)test(c.name,()=>{const r=executeWorkflow(spec,c.input);assert.equal(r.status,'executed');assert.equal(r.output,c.expected)});\ntest('empty input rejected',()=>assert.throws(()=>executeWorkflow(spec,'')));\n`+(negative.length?`import {spawnSync} from 'node:child_process';\nimport {fileURLToPath} from 'node:url';\nconst rejected=JSON.parse(fs.readFileSync(new URL('./rejections.json',import.meta.url)));\nfor(const c of rejected)test(c.name,()=>{const r=executeWorkflow(spec,c.input);assert.equal(r.status,'blocked');assert.equal(r.output,null);assert.equal(r.trace.length,c.stage);const cli=spawnSync(process.execPath,[fileURLToPath(new URL('../src/cli.js',import.meta.url))],{input:c.input,encoding:'utf8'});assert.equal(cli.status,1);assert.equal(cli.stdout,'')});\n`:'');
   const files=base(workflow.name,workflow.goal,architecture,cli,test);
   Object.assign(files,{'workflow.json':json(workflow),'tests/fixtures.json':json(fixtures),'src/workflow.js':RUNTIME_SOURCES.workflow,'src/engine.js':RUNTIME_SOURCES.engine,'evidence/verification.json':json(receipt)});
-  return {name:workflow.name,slug:slug(workflow.name),architecture,files,verification:receipt.counts.pass+' / '+fixtures.length+' exact-output tests passed in browser; run exported tests independently.'};
+  if(negative.length)files['tests/rejections.json']=json(negative);
+  if(negative.length||fixtureOrigin.startsWith('guided'))files['evidence/verification.json']=json({...receipt,fixtureOrigin,rejections:negative.map(c=>({...c,verdict:'pass',expected:'blocked with no output'}))});
+  return {name:workflow.name,slug:slug(workflow.name),architecture,files,verification:receipt.counts.pass+' / '+fixtures.length+' exact-output tests passed in browser; '+negative.length+' expected rejection '+(negative.length===1?'check':'checks')+' passed. Run exported tests independently.'};
 }
 export function buildMusicProject(name,goal,prompt){
   if(typeof name!=='string'||!name.trim()||name.length>70||typeof goal!=='string'||goal.length>500)throw Error('Invalid project name or goal.');
