@@ -13,7 +13,7 @@
     "lint": "eslint . --ext .js --color || true",
     "format": "prettier --write .",
     "workspace": "node scripts/workspace-server.js",
-    "test:workspace": "node --test tests/workspace.test.js tests/workflow.test.js tests/model-planner.test.js tests/music.test.js tests/project-builder.test.js"
+    "test:workspace": "node --test tests/workspace.test.js tests/workflow.test.js tests/model-planner.test.js tests/music.test.js tests/project-builder.test.js tests/guided-builder.test.js"
   },
   "dependencies": {
     "commander": "^11.0.0",

@@ -39,6 +39,7 @@ export function normalizeCases(raw){
 }
 export function suggestWorkflow(goal){
   str(goal,500,'Goal');
+  if(/\b(?:must\s+contain|require|unless|stop\s+if|doesn['’]t\s+contain|does\s+not\s+contain)\b/i.test(goal))fail('Conditional goals require a reviewed guard. Use Create from an idea, or configure a Require text stage manually.');
   const match=[
     [/\b(?:dedup(?:licate)?|duplicates?|unique|clean|organize)\b/i,['clean','unique']],
     [/\b(?:sort|alphabetize)\b/i,['sort']],
