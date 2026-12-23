@@ -58,3 +58,6 @@ bots/
 # Placeholder files
 <file_path_placeholder>
 *placeholder*
+
+# Netlify local link state
+.netlify/
