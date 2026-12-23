@@ -21,7 +21,9 @@ export function compose(prompt,variation='default'){
     for(const s of [0,3,6,8,11,14]){
       if(s!==0&&r()<.16)continue;
       const melody=choose(chord,r)+12+(r()<.13?12:0);
-      notes.push({step:bar*STEPS+s,length:s%2?1:2,midi:root+melody,instrument:'lead'});
+      // Preserve the pitch class when the optional upper octave exceeds the score contract.
+      const pitch=root+melody;
+      notes.push({step:bar*STEPS+s,length:s%2?1:2,midi:pitch>96?pitch-12:pitch,instrument:'lead'});
     }
   }
   return {version:1,style:'procedural instrumental',mood,bpm,bars:BARS,seed,root,notes};
