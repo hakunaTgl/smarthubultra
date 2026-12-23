@@ -49,7 +49,11 @@ export function inferGoal(raw,extra=''){
  const checklist=has(/\b(?:checklist|to.do|tasks?|reminders?|prepare|prep|organize|rehearsal)\b/i);
  const clean=has(/\b(?:clean|tidy|trim|organize|organise|normalize|normalise)\b/i);
  const unique=has(/\b(?:dedup\w*|duplicat\w*|unique|repeat(?:ed|s)?)\b/i);
- const sort=has(/\b(?:sort\w*|alphabeti[sz]\w*|a\s+to\s+z)\b/i);
+ const sort=has(/\b(?:sort\w*|alphabeti[sz]\w*|alphabetical(?:ly)?|a\s+to\s+z)\b/i);
+ // The supported sort stage is ascending lexical order, not a generic order-by.
+ // Do not infer ascending output from an explicit contrary ordering request.
+ if(has(/\b(?:descending|reverse|z\s+to\s+a|z\s*[-–]\s*a|largest\s+first|highest\s+first|newest\s+first|latest\s+first|oldest\s+first|numeric(?:ally)?|case[- ]insensitive|by\s+(?:date|time|length|size|number|priority))\b/i))
+   return blocked('The current sort stage only supports ascending text order.','Use A to Z text sorting, or clarify the ordering you need before building.');
  const count=has(/\b(?:count|analytics|statistics|word\s+count)\b/i);
  const greeting=has(/\b(?:welcome|greet\w*)\b/i);
  const draft=has(/\b(?:draft|notification|announcement)\b/i);

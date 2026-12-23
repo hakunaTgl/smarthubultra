@@ -91,3 +91,11 @@ test('conflicting output requests clarify rather than silently dropping a stage'
  assert.equal(executeWorkflow(make('Create a checklist').workflow,'Alice\nBob').output,'1. Alice\n2. Bob');
  assert.equal(executeWorkflow(make('Create a notification draft').workflow,'Alice\nBob').output,'Draft: Alice\nBob');
 });
+
+test('unsupported explicit sort direction is clarified instead of ignored',()=>{
+ for(const goal of ['Sort lines in descending order; export JSON','Reverse alphabetical order, export JSON','Sort Z to A','Sort numerically','Sort by date and export JSON','Sort largest first','Sort case-insensitive']){
+  assert.equal(inferGoal(goal).kind,'clarify',goal);
+ }
+ const ascending=make('Sort lines A to Z; export JSON');
+ assert.equal(executeWorkflow(ascending.workflow,'Zulu\nAlpha').output,JSON.stringify({type:'local_text',text:'Alpha\nZulu'}));
+});
