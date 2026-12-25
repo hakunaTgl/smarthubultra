@@ -50,3 +50,6 @@ verification evidence and launch instructions.
   separately measured. Hosted AI could be added with private authentication,
   bounded quotas, server-side credentials and owner approval; do not activate
   a credit-based plan or metered inference without approval.
+
+## Live Bot Playground
+The hosted workspace can execute restricted JavaScript source independently of the coding model. Load the example or open an AI candidate with **Test this candidate independently**. Try fresh inputs, set exact expected outputs, append them to the suite and execute 2–12 distinct cases. Each case uses a fresh bounded QuickJS runtime in a dedicated browser worker (local workspace uses the loopback sandbox). A single observed result is not verification; failed, interrupted or changed drafts cannot export a verified receipt. The receipt includes exact inputs, expectations, outputs, measured elapsed times and a SHA-256 of source bytes. It verifies only the tested cases, not production suitability, external integrations, or live model quality.
