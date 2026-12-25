@@ -71,6 +71,7 @@ if(enabled){
       $('ai-file').value='src/main.js';$('ai-source').textContent=project.files['src/main.js'];$('ai-download').disabled=false;$('ai-delivery').hidden=false;status('Original codebase passed the reviewed examples. Download it to test independently.');
     }catch(e){if(stamp===epoch){clearDelivery();status(e.message,true)}}finally{operation=null;if(browserSession&&!browserSession.isAlive()){browserSession.dispose();browserSession=null;$('ai-controls').hidden=true;$('ai-stop-model').disabled=true;$('ai-model-status').textContent='Browser model stopped. Load it again.';}setBusy(false)}
   });
+  $('ai-lab').addEventListener('click',()=>{if(project)document.dispatchEvent(new CustomEvent('smarthub:lab-project',{detail:project}));});
   $('ai-file').addEventListener('change',()=>{if(project)$('ai-source').textContent=project.files[$('ai-file').value]});
   $('ai-download').addEventListener('click',()=>{if(!archive||!project)return;const url=URL.createObjectURL(new Blob([archive],{type:'application/zip'})),a=node('a');a.href=url;a.download=project.slug+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);});
 }

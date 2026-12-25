@@ -13,7 +13,7 @@
     "lint": "eslint . --ext .js --color || true",
     "format": "prettier --write .",
     "workspace": "node scripts/workspace-server.js",
-    "test:workspace": "node --test tests/workspace.test.js tests/workflow.test.js tests/model-planner.test.js tests/music.test.js tests/project-builder.test.js tests/guided-builder.test.js tests/ai-engineer.test.js"
+    "test:workspace": "node --test tests/workspace.test.js tests/workflow.test.js tests/model-planner.test.js tests/music.test.js tests/project-builder.test.js tests/guided-builder.test.js tests/ai-engineer.test.js tests/lab.test.js"
   },
   "dependencies": {
     "@mlc-ai/web-llm": "0.2.89",
