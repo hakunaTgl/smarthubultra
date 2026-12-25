@@ -1,4 +1,6 @@
 import {zipProject} from './project-builder.js';
+import {createBlueprintReader} from './ai-blueprint.js';
+const blueprintReader=createBlueprintReader();
 const $=id=>document.getElementById(id);
 const node=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x;};
 const enabled=Boolean(document.querySelector('meta[name="local-planner"][content="enabled"]'));
@@ -6,7 +8,7 @@ let plan,project,archive,epoch=0,busy=false,fields=[],browserSession=null,operat
 function status(s,fail=false){$('ai-status').textContent=s;$('ai-status').className=fail?'fail':'muted';}
 function clearDelivery(){project=archive=null;$('ai-delivery').hidden=true;$('ai-download').disabled=true;}
 function clearReview(){epoch++;plan=null;fields=[];clearDelivery();$('ai-plan-review').hidden=true;$('ai-approved').checked=false;$('ai-build').disabled=true;}
-function setBusy(value){busy=value;$('ai-plan-button').disabled=value;$('ai-build').disabled=value||!plan||!$('ai-approved').checked;$('ai-blueprint').disabled=value;$('ai-load-model').disabled=value||Boolean(loadController)||Boolean(browserSession)||!navigator.gpu;$('ai-browser-model').disabled=value||Boolean(loadController)||Boolean(browserSession);}
+function setBusy(value){busy=value;$('ai-plan-button').disabled=value||blueprintReader.isPending();$('ai-build').disabled=value||!plan||!$('ai-approved').checked;$('ai-blueprint').disabled=value;$('ai-load-model').disabled=value||Boolean(loadController)||Boolean(browserSession)||!navigator.gpu;$('ai-browser-model').disabled=value||Boolean(loadController)||Boolean(browserSession);}
 function list(id,items){$(id).replaceChildren(...items.map(s=>node('li',s)));}
 function renderPlan(p){
   plan=p;fields=[];$('ai-plan-name').textContent=p.name;$('ai-plan-summary').textContent=p.summary;
@@ -37,18 +39,21 @@ if(enabled){
     const controller=new AbortController();loadController=controller;$('ai-load-model').disabled=true;$('ai-browser-model').disabled=true;$('ai-stop-model').disabled=false;$('ai-model-status').textContent='Preparing browser coding model…';
     try{const {openBrowserAI}=await import('./browser-ai.js');const session=await openBrowserAI($('ai-browser-model').value,{signal:controller.signal,progress:text=>{if(loadController===controller)$('ai-model-status').textContent=text;}});if(controller.signal.aborted){session.dispose();return;}browserSession=session;$('ai-controls').hidden=false;$('ai-model-status').textContent='Browser model loaded. Ready to design a bot.';}catch(e){$('ai-model-status').textContent='Model not loaded: '+e.message;}finally{if(loadController===controller)loadController=null;$('ai-stop-model').disabled=!browserSession;$('ai-load-model').disabled=Boolean(browserSession)||!navigator.gpu;$('ai-browser-model').disabled=Boolean(browserSession);}
   });
-  $('ai-stop-model').addEventListener('click',()=>{loadController?.abort();operation?.abort();browserSession?.dispose();browserSession=null;clearReview();$('ai-controls').hidden=true;$('ai-model-status').textContent='Browser model unloaded.';$('ai-stop-model').disabled=true;if(!busy&&!loadController){$('ai-load-model').disabled=!navigator.gpu;$('ai-browser-model').disabled=false;}});
+  $('ai-stop-model').addEventListener('click',()=>{loadController?.abort();operation?.abort();browserSession?.dispose();browserSession=null;blueprintReader.cancel();clearReview();$('ai-controls').hidden=true;$('ai-model-status').textContent='Browser model unloaded.';$('ai-stop-model').disabled=true;if(!busy&&!loadController){$('ai-load-model').disabled=!navigator.gpu;$('ai-browser-model').disabled=false;}});
 }
 {
-  $('ai-goal').addEventListener('input',()=>{clearReview();status('')});
+  $('ai-goal').addEventListener('input',()=>{blueprintReader.cancel();clearReview();setBusy(busy);status('')});
   $('ai-blueprint').addEventListener('change',async()=>{
     const file=$('ai-blueprint').files[0];if(!file)return;
-    clearReview();const stamp=epoch;
-    if(file.size>40000){status('Blueprint is too large; use up to 10,000 characters.',true);return;}
-    try{const data=await file.text();if(stamp!==epoch)return;if(data.length>10000)throw Error('Blueprint is longer than 10,000 characters.');$('ai-goal').value=data;clearReview();status('Blueprint loaded. Select Design my project.');}catch(e){status(e.message,true)}
+    clearReview();const stamp=epoch;const reading=blueprintReader.read(file);setBusy(busy);status('Reading blueprint…');
+    const result=await reading;
+    if(stamp!==epoch||result.stale)return;
+    setBusy(busy);
+    if(result.error){$('ai-goal').value='';status(result.error,true);return;}
+    $('ai-goal').value=result.text;clearReview();status('Blueprint loaded. Select Design my project.');
   });
   $('ai-plan-button').addEventListener('click',async()=>{
-    if(busy||(!enabled&&!browserSession))return;clearReview();const stamp=epoch;setBusy(true);status('Asking the coding model to design your project…');
+    if(busy||blueprintReader.isPending()||(!enabled&&!browserSession))return;clearReview();const stamp=epoch;setBusy(true);status('Asking the coding model to design your project…');
     try{operation=new AbortController();const result=enabled?await request('/api/ai-plan',{goal:$('ai-goal').value},100000):await browserSession.propose($('ai-goal').value,operation.signal);const {plan:p}=result;if(stamp!==epoch)return;if(p.question){status(p.question+' Add your answer to the idea above and select Design my project again.',true);return;}renderPlan(p);}
     catch(e){if(stamp===epoch)status(e.message,true);}finally{operation=null;if(browserSession&&!browserSession.isAlive()){browserSession.dispose();browserSession=null;$('ai-controls').hidden=true;$('ai-stop-model').disabled=true;$('ai-model-status').textContent='Browser model stopped. Load it again.';}setBusy(false)}
   });

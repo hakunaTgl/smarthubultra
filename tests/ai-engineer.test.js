@@ -66,3 +66,13 @@ test('malformed model JSON is a repairable candidate, not an accepted package',a
  let calls=0;const fetcher=async()=>new Response(JSON.stringify({message:{content:calls++===0?'not JSON':JSON.stringify(source)}}));
  const result=await buildAI(plan,{fetcher});assert.equal(result.verified,true);assert.match(result.attempts[0].error,/source files/);assert.equal(result.attempts.length,2);
 });
+test('latest blueprint read wins regardless of completion order; typing cancels a pending read',async()=>{
+ const {createBlueprintReader}=await import('../workspace/ai-blueprint.js');
+ const reader=createBlueprintReader();let a,b;
+ const first=reader.read({size:3,text:()=>new Promise(r=>{a=r})});
+ const second=reader.read({size:3,text:()=>new Promise(r=>{b=r})});
+ a('old');assert.deepEqual(await first,{stale:true});assert.equal(reader.isPending(),true);
+ b('new');assert.deepEqual(await second,{text:'new'});assert.equal(reader.isPending(),false);
+ let c;const third=reader.read({size:3,text:()=>new Promise(r=>{c=r})});
+ reader.cancel();c('old');assert.deepEqual(await third,{stale:true});
+});
