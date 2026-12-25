@@ -50,3 +50,46 @@ export async function executeSuite(files,cases,run,{signal,progress=()=>{}}={}){
   }
   return {version:1,sourceSHA256,createdAt:new Date().toISOString(),scope:'Only these independently supplied examples in the isolated offline JavaScript runtime; no external integrations verified.',verified:results.length>=2&&results.every(x=>x.status==='pass'),results};
 }
+
+// Local, bounded counters record whole validated suite attempts. No source,
+// test inputs, outputs, secrets or goal text are persisted in this history.
+export function suiteHistory(raw){
+  if(!Array.isArray(raw))return [];
+  return raw.filter(x=>x&&['pass','fail','stopped','error'].includes(x.status)&&Number.isInteger(x.passed)&&Number.isInteger(x.total)&&x.total>=2&&x.total<=12&&x.passed>=0&&x.passed<=x.total&&(x.status==='pass'?x.passed===x.total:x.passed<x.total)).slice(-30);
+}
+export function summarizeSuites(history){
+  const valid=suiteHistory(history);
+  const passed=valid.filter(x=>x.status==='pass').length;
+  const checks=valid.filter(x=>x.status==='pass'||x.status==='fail');
+  return {total:valid.length,passed,failed:valid.filter(x=>x.status==='fail').length,
+    stopped:valid.filter(x=>x.status==='stopped').length,errors:valid.filter(x=>x.status==='error').length,
+    checked:checks.reduce((n,x)=>n+x.total,0),passedChecks:checks.reduce((n,x)=>n+x.passed,0)};
+}
+
+export function suiteOutcome(receipt){
+  const passed=receipt.results.filter(r=>r.status==='pass').length;
+  return {status:receipt.verified?'pass':receipt.results.some(r=>r.status==='error')?'error':'fail',passed,total:receipt.results.length};
+}
+
+// Distinct storage keys avoid lost updates when two tabs finish concurrently.
+// Sort by timestamp then unique key, prune only old entries and never overwrite
+// another tab's record. No user inputs or source are retained.
+const historyPrefix='smarthub.lab.suite.v2.';
+export function readSuiteHistory(storage){
+  const keys=[];
+  for(let i=0;i<storage.length;i++){
+    const key=storage.key(i);
+    if(key?.startsWith(historyPrefix))keys.push(key);
+  }
+  return keys.sort().map(key=>{
+    try{return {key,outcome:JSON.parse(storage.getItem(key))};}catch{return {key,outcome:null};}
+  }).filter(x=>suiteHistory([x.outcome]).length);
+}
+export function appendSuiteHistory(storage,outcome,{now=Date.now(),id=crypto.randomUUID()}={}){
+  if(!suiteHistory([outcome]).length)throw Error('Invalid suite outcome.');
+  const key=historyPrefix+String(now).padStart(13,'0')+'.'+id;
+  storage.setItem(key,JSON.stringify(outcome));
+  const rows=readSuiteHistory(storage);
+  for(const row of rows.slice(0,-30))storage.removeItem(row.key);
+  return rows.slice(-30).map(x=>x.outcome);
+}

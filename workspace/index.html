@@ -25,6 +25,7 @@
 </div></section>
 <section class="panel guided" id="runtime-lab" aria-labelledby="runtime-heading">
 <div class="panel-head"><h2 id="runtime-heading">Live Bot Playground</h2><span>RUN · OBSERVE · VERIFY</span></div>
+<div class="workflow-summary"><strong>Local execution success rate</strong><span id="lab-metric" aria-live="polite">No suite attempts recorded yet.</span><small>Latest 30 valid suite attempts on this browser. Failed, stopped and errored attempts count against the full-suite success rate. This is not a model-quality or production-readiness score.</small></div>
 <p>Run real source code in an isolated JavaScript worker, without loading an AI model or needing a GPU. Start with the included working bot or load your AI candidate. Test new inputs and supply independent answers before certifying a test suite.</p>
 <div class="actions"><button type="button" id="lab-sample">Load runnable example</button></div>
 <label for="lab-source">Bot source (JSON files)</label><textarea id="lab-source" rows="8" maxlength="200000" spellcheck="false" placeholder='{"files":[{"path":"src/main.js","content":"export function run(input){return input}"}]}'></textarea>
