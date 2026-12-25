@@ -76,3 +76,31 @@ test('latest blueprint read wins regardless of completion order; typing cancels 
  let c;const third=reader.read({size:3,text:()=>new Promise(r=>{c=r})});
  reader.cancel();c('old');assert.deepEqual(await third,{stale:true});
 });
+
+test('identical failed code is not executed twice and third attempt can recover',async()=>{
+  const {buildWith}=await import('../workspace/ai-core.js');
+  const {createHash}=await import('node:crypto');
+  const bad={files:[{path:'src/main.js',content:'export function run(){return "wrong"}'}]};
+  const answers=[bad,bad,source];let calls=0,executions=0;
+  const result=await buildWith(plan,{complete:async()=>({model:'fixture',proposal:answers[calls++]}),run:async(f,i)=>{executions++;return runIsolated(f,i);},digest:s=>createHash('sha256').update(s).digest('hex')});
+  assert.equal(result.verified,true);assert.equal(executions,4);assert.equal(result.attempts[1].status,'duplicate');
+});
+test('repair keeps the highest-scoring predecessor, not an expanding transcript or test data',async()=>{
+  const bad={files:[{path:'src/main.js',content:'export function run(){return "wrong"}'}]};
+  const partial={files:[{path:'src/main.js',content:'export function run(input){return input ? "incorrect" : " (0)"}'}]};
+  const calls=[];const result=await buildAI({...plan,cases:plan.cases.map(c=>({...c,name:'SECRET '+c.expected}))},{fetcher:fixture([partial,bad,source],b=>calls.push(b))});
+  assert.equal(result.verified,true);
+  assert.equal(calls[2].messages.length,4);
+  assert.equal(calls[2].messages[2].content,JSON.stringify(partial));
+  assert.ok(!calls[2].messages.at(-1).content.includes('SECRET'));
+  assert.ok(!calls[2].messages.at(-1).content.includes('hello world'));
+  assert.ok(!calls[2].messages.at(-1).content.includes('Hello World (2)'));
+});
+
+test('malformed architectural proposal gets one bounded recovery; unsupported goals do not retry',async()=>{
+  const calls=[];const r=await proposeAI(goal,{fetcher:fixture([{},plan],b=>calls.push(b))});
+  assert.equal(r.plan.name,plan.name);assert.equal(calls.length,2);
+  assert.equal(calls[1].messages.length,3);
+  let rejected=0;await assert.rejects(proposeAI(goal,{fetcher:fixture([{unsupported:true}],()=>rejected++)}),/outside/);
+  assert.equal(rejected,1);
+});

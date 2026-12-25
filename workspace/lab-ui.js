@@ -1,7 +1,8 @@
-import {sampleSource,sampleCases,parseLabSource,parseLabCases,executeTrial,executeSuite} from './lab-core.js';
+import {sampleSource,sampleCases,parseLabSource,parseLabCases,executeTrial,executeSuite,suiteHistory,summarizeSuites} from './lab-core.js';
+import {createLabSession} from './lab-session.js';
 const $=id=>document.getElementById(id);
 const loc=Boolean(document.querySelector('meta[name="local-planner"][content="enabled"]'));
-let revision=0,receipt=null,controller=null,worker=null;
+let revision=0,receipt=null,controller=null;
 const pretty=x=>JSON.stringify(x,null,2);
 function invalidate(){
   revision++;receipt=null;$('lab-export').disabled=true;
@@ -12,23 +13,22 @@ function setBusy(on){
   for(const id of ['lab-sample','lab-source','lab-cases','lab-input','lab-exact','lab-expected','lab-run','lab-suite','lab-add'])$(id).disabled=on;
   $('lab-stop').disabled=!on;
 }
-function runInWorker(files,input,signal){
-  if(loc)return fetch('/api/lab-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files,input}),signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Local execution failed.');return d.output;});
-  return new Promise((resolve,reject)=>{
-    if(signal.aborted){reject(Error('Stopped.'));return;}
-    const w=new Worker(new URL('./lab-worker.js',import.meta.url),{type:'module'});worker=w;
-    let settled=false;
-    function finish(error,output){
-      if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);w.terminate();if(worker===w)worker=null;
-      if(error)reject(error);else resolve(output);
-    }
-    const abort=()=>finish(Error('Stopped.'));
-    const timer=setTimeout(()=>finish(Error('Execution worker timed out.')),12000);
-    signal.addEventListener('abort',abort,{once:true});
-    w.onmessage=({data})=>data.error?finish(Error(data.error)):finish(null,data.output);
-    w.onerror=()=>finish(Error('Execution worker failed to start.'));
-    w.postMessage({files,input});
-  });
+const historyKey='smarthub.lab.suites.v1';
+let history=[];
+try{history=suiteHistory(JSON.parse(localStorage.getItem(historyKey)||'[]'));}catch{}
+function showHistory(){
+  const m=summarizeSuites(history);
+  $('lab-metric').textContent=m.total?m.passed+'/'+m.total+' full suites verified ('+Math.round(100*m.passed/m.total)+'%) · '+m.failed+' failed · '+m.stopped+' stopped · '+m.errors+' errors. '+m.passedChecks+'/'+m.checked+' exact checks in completed suites.':'No suite attempts recorded yet.';
+}
+function rememberSuite(outcome){
+  history=suiteHistory([...history,outcome]);
+  try{localStorage.setItem(historyKey,JSON.stringify(history));}catch{}
+  showHistory();
+}
+showHistory();
+function createExecution(signal){
+  if(loc)return {close:()=>{},run:(files,input)=>fetch('/api/lab-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files,input}),signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Local execution failed.');return d.output;})};
+  return createLabSession(()=>new Worker(new URL('./lab-worker.js',import.meta.url),{type:'module'}),{signal});
 }
 function load(source,cases,label){
   controller?.abort();invalidate();
@@ -37,7 +37,7 @@ function load(source,cases,label){
 }
 $('lab-sample').addEventListener('click',()=>load(sampleSource,sampleCases,'Runnable example'));
 for(const id of ['lab-source','lab-cases','lab-input','lab-exact','lab-expected'])$(id).addEventListener('input',invalidate);
-$('lab-stop').addEventListener('click',()=>{controller?.abort();worker?.terminate();invalidate();$('lab-status').textContent='Stopped. No verified receipt.';});
+$('lab-stop').addEventListener('click',()=>{controller?.abort();invalidate();$('lab-status').textContent='Stopped. No verified receipt.';});
 $('lab-add').addEventListener('click',()=>{
   if(controller)return;
   try{
@@ -53,17 +53,20 @@ $('lab-add').addEventListener('click',()=>{
 $('lab-run').addEventListener('click',()=>perform(false));
 $('lab-suite').addEventListener('click',()=>perform(true));
 async function perform(suite){
-  if(controller)return;invalidate();const stamp=revision;
+  if(controller)return;invalidate();const stamp=revision;let execution,outcome=null;
   try{
     const files=parseLabSource($('lab-source').value),signal=(controller=new AbortController()).signal;
     setBusy(true);$('lab-status').textContent='Executing isolated source…';
-    const run=(f,i)=>runInWorker(f,i,signal);
+    execution=createExecution(signal);
+    const run=execution.run;
     if(suite){
       const cases=parseLabCases($('lab-cases').value);
+      outcome={status:'error',passed:0,total:cases.length};
       const actual=await executeSuite(files,cases,run,{signal,progress:(n,total)=>{if(stamp===revision)$('lab-status').textContent='Executed '+n+' of '+total+' cases…';}});
-      if(stamp!==revision||signal.aborted)return;
+      if(stamp!==revision||signal.aborted){outcome.status='stopped';return;}
       receipt=actual;$('lab-output').textContent=pretty(actual);
       const passed=actual.results.filter(r=>r.status==='pass').length;
+      outcome={status:actual.verified?'pass':'fail',passed,total:cases.length};
       $('lab-status').textContent=actual.verified?'PASS · '+passed+'/'+actual.results.length+' exact outputs. Verified only for this suite.':'FAIL · '+passed+'/'+actual.results.length+' passed. No verified export.';
       $('lab-export').disabled=!actual.verified;
     }else{
@@ -72,7 +75,7 @@ async function perform(suite){
       $('lab-output').textContent=pretty(result);$('lab-status').textContent=result.status.toUpperCase()+' · single run only. Run a test suite for verification.';
     }
   }catch(e){if(stamp===revision)$('lab-status').textContent='Not verified: '+e.message;}
-  finally{controller=null;setBusy(false);}
+  finally{if(outcome){if(controller?.signal.aborted)outcome={status:'stopped',passed:0,total:outcome.total};rememberSuite(outcome);}execution?.close();controller=null;setBusy(false);}
 }
 $('lab-export').addEventListener('click',()=>{
   if(!receipt?.verified)return;

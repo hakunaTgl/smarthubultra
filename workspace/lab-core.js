@@ -50,3 +50,18 @@ export async function executeSuite(files,cases,run,{signal,progress=()=>{}}={}){
   }
   return {version:1,sourceSHA256,createdAt:new Date().toISOString(),scope:'Only these independently supplied examples in the isolated offline JavaScript runtime; no external integrations verified.',verified:results.length>=2&&results.every(x=>x.status==='pass'),results};
 }
+
+// Local, bounded counters record whole validated suite attempts. No source,
+// test inputs, outputs, secrets or goal text are persisted in this history.
+export function suiteHistory(raw){
+  if(!Array.isArray(raw))return [];
+  return raw.filter(x=>x&&['pass','fail','stopped','error'].includes(x.status)&&Number.isInteger(x.passed)&&Number.isInteger(x.total)&&x.total>=2&&x.total<=12&&x.passed>=0&&x.passed<=x.total&&(x.status==='pass'?x.passed===x.total:x.passed<x.total)).slice(-30);
+}
+export function summarizeSuites(history){
+  const valid=suiteHistory(history);
+  const passed=valid.filter(x=>x.status==='pass').length;
+  const checks=valid.filter(x=>x.status==='pass'||x.status==='fail');
+  return {total:valid.length,passed,failed:valid.filter(x=>x.status==='fail').length,
+    stopped:valid.filter(x=>x.status==='stopped').length,errors:valid.filter(x=>x.status==='error').length,
+    checked:checks.reduce((n,x)=>n+x.total,0),passedChecks:checks.reduce((n,x)=>n+x.passed,0)};
+}
