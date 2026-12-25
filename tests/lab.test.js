@@ -59,3 +59,20 @@ test('rolling ratio counts failures and stops, excludes observations and invalid
   assert.deepEqual(summarizeSuites(records),{total:4,passed:1,failed:1,stopped:1,errors:1,checked:6,passedChecks:5});
   assert.equal(suiteHistory(Array(45).fill(records[0])).length,30);
 });
+
+test('runtime errors count separately and do not inflate completed exact checks',async()=>{
+  const {suiteOutcome,summarizeSuites}=await import('../workspace/lab-core.js');
+  const record=await executeSuite(source(),cases(),async()=>{throw Error('worker timed out')});
+  const outcome=suiteOutcome(record);assert.equal(outcome.status,'error');
+  assert.deepEqual(summarizeSuites([outcome]),{total:1,passed:0,failed:0,stopped:0,errors:1,checked:0,passedChecks:0});
+});
+test('distinct storage keys preserve failed and passing suites across tabs and prune older history',async()=>{
+  const {appendSuiteHistory,readSuiteHistory,summarizeSuites}=await import('../workspace/lab-core.js');
+  const records=new Map();const storage={get length(){return records.size},key:i=>[...records.keys()][i],getItem:k=>records.get(k),setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)};
+  const fail={status:'fail',passed:1,total:2},pass={status:'pass',passed:2,total:2};
+  appendSuiteHistory(storage,fail,{now:1,id:'tab-a'});
+  appendSuiteHistory(storage,pass,{now:1,id:'tab-b'});
+  let m=summarizeSuites(readSuiteHistory(storage).map(x=>x.outcome));assert.equal(m.total,2);assert.equal(m.passed,1);assert.equal(m.failed,1);
+  for(let i=2;i<32;i++)appendSuiteHistory(storage,pass,{now:i,id:'tab-b'});
+  assert.equal(storage.length,30);assert.equal(readSuiteHistory(storage).length,30);
+});

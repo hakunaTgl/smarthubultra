@@ -1,4 +1,4 @@
-import {sampleSource,sampleCases,parseLabSource,parseLabCases,executeTrial,executeSuite,suiteHistory,summarizeSuites} from './lab-core.js';
+import {sampleSource,sampleCases,parseLabSource,parseLabCases,executeTrial,executeSuite,suiteHistory,summarizeSuites,suiteOutcome,readSuiteHistory,appendSuiteHistory} from './lab-core.js';
 import {createLabSession} from './lab-session.js';
 const $=id=>document.getElementById(id);
 const loc=Boolean(document.querySelector('meta[name="local-planner"][content="enabled"]'));
@@ -13,19 +13,24 @@ function setBusy(on){
   for(const id of ['lab-sample','lab-source','lab-cases','lab-input','lab-exact','lab-expected','lab-run','lab-suite','lab-add'])$(id).disabled=on;
   $('lab-stop').disabled=!on;
 }
-const historyKey='smarthub.lab.suites.v1';
-let history=[];
-try{history=suiteHistory(JSON.parse(localStorage.getItem(historyKey)||'[]'));}catch{}
-function showHistory(){
-  const m=summarizeSuites(history);
-  $('lab-metric').textContent=m.total?m.passed+'/'+m.total+' full suites verified ('+Math.round(100*m.passed/m.total)+'%) · '+m.failed+' failed · '+m.stopped+' stopped · '+m.errors+' errors. '+m.passedChecks+'/'+m.checked+' exact checks in completed suites.':'No suite attempts recorded yet.';
-}
-function rememberSuite(outcome){
-  history=suiteHistory([...history,outcome]);
-  try{localStorage.setItem(historyKey,JSON.stringify(history));}catch{}
+let history=[],volatile=false;
+function refreshHistory(){
+  if(!volatile)try{history=readSuiteHistory(localStorage).slice(-30).map(x=>x.outcome);}catch{volatile=true;}
   showHistory();
 }
-showHistory();
+function showHistory(){
+  const m=summarizeSuites(history);
+  $('lab-metric').textContent=(m.total?m.passed+'/'+m.total+' full suites verified ('+Math.round(100*m.passed/m.total)+'%) · '+m.failed+' failed · '+m.stopped+' stopped · '+m.errors+' errors. '+m.passedChecks+'/'+m.checked+' exact checks in completed suites.':'No suite attempts recorded yet.')+(volatile?' Storage unavailable; counts are for this tab only.':'');
+}
+function rememberSuite(outcome){
+  if(!volatile){
+    try{history=appendSuiteHistory(localStorage,outcome);}
+    catch{volatile=true;history=suiteHistory([...history,outcome]);}
+  }else history=suiteHistory([...history,outcome]);
+  showHistory();
+}
+window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith('smarthub.lab.suite.v2.'))refreshHistory();});
+refreshHistory();
 function createExecution(signal){
   if(loc)return {close:()=>{},run:(files,input)=>fetch('/api/lab-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files,input}),signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Local execution failed.');return d.output;})};
   return createLabSession(()=>new Worker(new URL('./lab-worker.js',import.meta.url),{type:'module'}),{signal});
@@ -66,7 +71,7 @@ async function perform(suite){
       if(stamp!==revision||signal.aborted){outcome.status='stopped';return;}
       receipt=actual;$('lab-output').textContent=pretty(actual);
       const passed=actual.results.filter(r=>r.status==='pass').length;
-      outcome={status:actual.verified?'pass':'fail',passed,total:cases.length};
+      outcome=suiteOutcome(actual);
       $('lab-status').textContent=actual.verified?'PASS · '+passed+'/'+actual.results.length+' exact outputs. Verified only for this suite.':'FAIL · '+passed+'/'+actual.results.length+' passed. No verified export.';
       $('lab-export').disabled=!actual.verified;
     }else{

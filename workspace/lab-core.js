@@ -65,3 +65,31 @@ export function summarizeSuites(history){
     stopped:valid.filter(x=>x.status==='stopped').length,errors:valid.filter(x=>x.status==='error').length,
     checked:checks.reduce((n,x)=>n+x.total,0),passedChecks:checks.reduce((n,x)=>n+x.passed,0)};
 }
+
+export function suiteOutcome(receipt){
+  const passed=receipt.results.filter(r=>r.status==='pass').length;
+  return {status:receipt.verified?'pass':receipt.results.some(r=>r.status==='error')?'error':'fail',passed,total:receipt.results.length};
+}
+
+// Distinct storage keys avoid lost updates when two tabs finish concurrently.
+// Sort by timestamp then unique key, prune only old entries and never overwrite
+// another tab's record. No user inputs or source are retained.
+const historyPrefix='smarthub.lab.suite.v2.';
+export function readSuiteHistory(storage){
+  const keys=[];
+  for(let i=0;i<storage.length;i++){
+    const key=storage.key(i);
+    if(key?.startsWith(historyPrefix))keys.push(key);
+  }
+  return keys.sort().map(key=>{
+    try{return {key,outcome:JSON.parse(storage.getItem(key))};}catch{return {key,outcome:null};}
+  }).filter(x=>suiteHistory([x.outcome]).length);
+}
+export function appendSuiteHistory(storage,outcome,{now=Date.now(),id=crypto.randomUUID()}={}){
+  if(!suiteHistory([outcome]).length)throw Error('Invalid suite outcome.');
+  const key=historyPrefix+String(now).padStart(13,'0')+'.'+id;
+  storage.setItem(key,JSON.stringify(outcome));
+  const rows=readSuiteHistory(storage);
+  for(const row of rows.slice(0,-30))storage.removeItem(row.key);
+  return rows.slice(-30).map(x=>x.outcome);
+}
