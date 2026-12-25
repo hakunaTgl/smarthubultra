@@ -24,8 +24,8 @@ self.onmessage=async({data})=>{
     }
     if(kind!=='complete'||!generator)throw Error('CPU model is not loaded.');
     checkPrompt(messages);
-    const output=await generator(compactMessages(messages),{max_new_tokens:900,do_sample:false,return_full_text:false});
-    self.postMessage({id,proposal:decodeModelProposal(output)});
+    const output=await generator(compactMessages(messages),{max_new_tokens:500,do_sample:false,repetition_penalty:1.12,return_full_text:false});
+    self.postMessage({id,proposal:decodeModelProposal(output,{coding:messages[0].content.startsWith("Act as a software engineer.")})});
   }catch(e){self.postMessage({id,error:String(e?.message||e).slice(0,350)});}
   finally{busy=false;}
 };

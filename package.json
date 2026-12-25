@@ -18,6 +18,7 @@
   "dependencies": {
     "@huggingface/transformers": "3.8.1",
     "@mlc-ai/web-llm": "0.2.89",
+    "acorn": "8.15.0",
     "commander": "^11.0.0",
     "firebase": "^12.14.0",
     "quickjs-emscripten": "0.32.0"

@@ -36,7 +36,7 @@ if(enabled){
 }else{
   $('ai-browser-setup').hidden=false;
   if(!navigator.gpu){$('ai-browser-model').value='cpu-qwen-coder';$('ai-model-status').textContent='No WebGPU. CPU inference is available as an experimental, opt-in alternative.';}
-  $('ai-browser-model').addEventListener('change',()=>{setBusy(busy);$('ai-model-status').textContent=selectedCpu()?'CPU mode needs an approximately 862 MB model download and enough free RAM.':'';});
+  $('ai-browser-model').addEventListener('change',()=>{setBusy(busy);$('ai-model-status').textContent=selectedCpu()?'CPU mode needs an approximately 1.92 GB model download and enough free RAM.':'';});
   $('ai-load-model').addEventListener('click',async()=>{
     if(loadController||browserSession||busy)return;
     const controller=new AbortController();loadController=controller;$('ai-load-model').disabled=true;$('ai-browser-model').disabled=true;$('ai-stop-model').disabled=false;$('ai-model-status').textContent='Preparing browser coding model…';

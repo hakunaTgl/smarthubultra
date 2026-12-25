@@ -12,3 +12,15 @@ test('CPU context budget is bounded',()=>{
   assert.doesNotThrow(()=>checkPrompt([{role:'system',content:'spec'},{role:'user',content:'idea'}]));
   assert.throws(()=>checkPrompt([{role:'system',content:'spec'},{role:'user',content:'x'.repeat(22001)}]),/context budget/);
 });
+test('pure code fence only becomes a source package for coding requests',()=>{
+  const s='```javascript\nreturn input;\n```';
+  assert.equal(decodeModelProposal(reply(s)),null);
+  assert.deepEqual(decodeModelProposal(reply(s),{coding:true}),{files:[{path:'src/main.js',content:'export function run(input) {\nreturn input;\n}'}]});
+  assert.equal(decodeModelProposal(reply('Here is code '+s),{coding:true}),null);
+});
+
+test('a named standalone generated function receives a deterministic entrypoint',()=>{
+ const s='```javascript\nfunction dedupe(input){return [...new Set(input.split("\\n"))].join("\\n")}\n```';
+ const out=decodeModelProposal(reply(s),{coding:true});
+ assert.match(out.files[0].content,/export function run\(input\)\{return dedupe\(input\)\}/);
+});
