@@ -16,6 +16,7 @@
     "test:workspace": "node --test tests/workspace.test.js tests/workflow.test.js tests/model-planner.test.js tests/music.test.js tests/project-builder.test.js tests/guided-builder.test.js tests/ai-engineer.test.js"
   },
   "dependencies": {
+    "@mlc-ai/web-llm": "0.2.89",
     "commander": "^11.0.0",
     "firebase": "^12.14.0",
     "quickjs-emscripten": "0.32.0"

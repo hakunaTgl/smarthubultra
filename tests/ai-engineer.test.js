@@ -55,3 +55,14 @@ test('failed repair loop remains failed and cannot package',async()=>{
 test('model transport failure does not manufacture code or retry',async()=>{
   let calls=0;await assert.rejects(buildAI(plan,{fetcher:async()=>{calls++;throw Error('offline');}}),/offline/);assert.equal(calls,1);
 });
+test('shared provider-neutral core verifies independently and agrees on browser SHA256',async()=>{
+ const {buildWith,packageWith}=await import('../workspace/ai-core.js');
+ const out=await buildWith(plan,{complete:async()=>({model:'synthetic browser adapter',proposal:source}),run:runIsolated,digest:async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')});
+ const local=await buildAI(plan,{fetcher:fixture([source])});
+ assert.equal(out.verified,true);assert.equal(out.sourceSHA256,local.sourceSHA256);
+ const p=packageWith(out,'// runner source fixture');assert.equal(p.files['src/main.js'],source.files[0].content);
+});
+test('malformed model JSON is a repairable candidate, not an accepted package',async()=>{
+ let calls=0;const fetcher=async()=>new Response(JSON.stringify({message:{content:calls++===0?'not JSON':JSON.stringify(source)}}));
+ const result=await buildAI(plan,{fetcher});assert.equal(result.verified,true);assert.match(result.attempts[0].error,/source files/);assert.equal(result.attempts.length,2);
+});

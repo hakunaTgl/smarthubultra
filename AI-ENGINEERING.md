@@ -1,8 +1,17 @@
 # SmartHub Ultra: AI Engineering Studio
 
-The local desktop workspace now has a separate original-code builder. The hosted
-Netlify pages preserve the deterministic Quick Start and show the local-builder
-requirements. They do not send prompts to a remote model or claim to code online.
+The original-code builder has two inference paths with a shared architecture,
+verification and packaging core: browser WebGPU inference on supported devices,
+and localhost Ollama on your PC. The hosted Netlify pages preserve Quick Start.
+A metered hosted AI service is not connected or enabled.
+
+## Use on the website
+Select a supported Qwen coding model and click **Load browser AI** to explicitly
+download its public model weights. Compatible WebGPU hardware and sufficient
+RAM/storage are required. Actual download sizes and speed vary. The model runs
+in a dedicated browser worker; the code verifier runs in QuickJS. No prompts
+are sent to a cloud inference service. Stop/unload terminates the model worker.
+If the browser lacks support, use the local workspace instead.
 
 ## Start from the existing checkout
 1. Install Node.js 22+ and Ollama if not already installed.
@@ -36,5 +45,8 @@ verification evidence and launch instructions.
 - Examples suggested by a model are not independent behavioral requirements
   until reviewed by the operator. The verifier compares exact outputs; passing
   examples cannot certify arbitrary inputs, correctness, or production readiness.
-- Current integration tests use synthetic model responses. Actual Ollama model
-  quality, latency and hardware readiness must be measured separately.
+- Current integration tests use synthetic model responses. Actual Ollama and
+  browser model generation, quality, latency and device compatibility must be
+  separately measured. Hosted AI could be added with private authentication,
+  bounded quotas, server-side credentials and owner approval; do not activate
+  a credit-based plan or metered inference without approval.
