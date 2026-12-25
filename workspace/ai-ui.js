@@ -8,7 +8,9 @@ let plan,project,archive,epoch=0,busy=false,fields=[],browserSession=null,operat
 function status(s,fail=false){$('ai-status').textContent=s;$('ai-status').className=fail?'fail':'muted';}
 function clearDelivery(){project=archive=null;$('ai-delivery').hidden=true;$('ai-download').disabled=true;}
 function clearReview(){epoch++;plan=null;fields=[];clearDelivery();$('ai-plan-review').hidden=true;$('ai-approved').checked=false;$('ai-build').disabled=true;}
-function setBusy(value){busy=value;$('ai-plan-button').disabled=value||blueprintReader.isPending();$('ai-build').disabled=value||!plan||!$('ai-approved').checked;$('ai-blueprint').disabled=value;$('ai-load-model').disabled=value||Boolean(loadController)||Boolean(browserSession)||!navigator.gpu;$('ai-browser-model').disabled=value||Boolean(loadController)||Boolean(browserSession);}
+const selectedCpu=()=>$('ai-browser-model').value==='cpu-qwen-coder';
+const unavailable=()=>!selectedCpu()&&!navigator.gpu;
+function setBusy(value){busy=value;$('ai-plan-button').disabled=value||blueprintReader.isPending();$('ai-build').disabled=value||!plan||!$('ai-approved').checked;$('ai-blueprint').disabled=value;$('ai-load-model').disabled=value||Boolean(loadController)||Boolean(browserSession)||unavailable();$('ai-browser-model').disabled=value||Boolean(loadController)||Boolean(browserSession);}
 function list(id,items){$(id).replaceChildren(...items.map(s=>node('li',s)));}
 function renderPlan(p){
   plan=p;fields=[];$('ai-plan-name').textContent=p.name;$('ai-plan-summary').textContent=p.summary;
@@ -33,13 +35,14 @@ if(enabled){
   $('ai-controls').hidden=false;$('ai-availability').textContent='Local Ollama coding model · no cloud calls. Source runs in a restricted JavaScript sandbox. External APIs, device access and unsupported integrations are not connected.';
 }else{
   $('ai-browser-setup').hidden=false;
-  if(!navigator.gpu){$('ai-load-model').disabled=true;$('ai-model-status').textContent='WebGPU is not available on this browser. The desktop Ollama workspace is the fallback.';}
+  if(!navigator.gpu){$('ai-browser-model').value='cpu-qwen-coder';$('ai-model-status').textContent='No WebGPU. CPU inference is available as an experimental, opt-in alternative.';}
+  $('ai-browser-model').addEventListener('change',()=>{setBusy(busy);$('ai-model-status').textContent=selectedCpu()?'CPU mode needs an approximately 1.92 GB model download and enough free RAM.':'';});
   $('ai-load-model').addEventListener('click',async()=>{
     if(loadController||browserSession||busy)return;
     const controller=new AbortController();loadController=controller;$('ai-load-model').disabled=true;$('ai-browser-model').disabled=true;$('ai-stop-model').disabled=false;$('ai-model-status').textContent='Preparing browser coding model…';
-    try{const {openBrowserAI}=await import('./browser-ai.js');const session=await openBrowserAI($('ai-browser-model').value,{signal:controller.signal,progress:text=>{if(loadController===controller)$('ai-model-status').textContent=text;}});if(controller.signal.aborted){session.dispose();return;}browserSession=session;$('ai-controls').hidden=false;$('ai-model-status').textContent='Browser model loaded. Ready to design a bot.';}catch(e){$('ai-model-status').textContent='Model not loaded: '+e.message;}finally{if(loadController===controller)loadController=null;$('ai-stop-model').disabled=!browserSession;$('ai-load-model').disabled=Boolean(browserSession)||!navigator.gpu;$('ai-browser-model').disabled=Boolean(browserSession);}
+    try{const opts={signal:controller.signal,progress:text=>{if(loadController===controller)$('ai-model-status').textContent=text;}};const session=selectedCpu()?await (await import('./cpu-ai.js')).openCpuAI(opts):await (await import('./browser-ai.js')).openBrowserAI($('ai-browser-model').value,opts);if(controller.signal.aborted){session.dispose();return;}browserSession=session;$('ai-controls').hidden=false;$('ai-model-status').textContent='Browser model loaded. Ready to design a bot.';}catch(e){$('ai-model-status').textContent='Model not loaded: '+e.message;}finally{if(loadController===controller)loadController=null;$('ai-stop-model').disabled=!browserSession;$('ai-load-model').disabled=Boolean(browserSession)||unavailable();$('ai-browser-model').disabled=Boolean(browserSession);}
   });
-  $('ai-stop-model').addEventListener('click',()=>{loadController?.abort();operation?.abort();browserSession?.dispose();browserSession=null;blueprintReader.cancel();clearReview();$('ai-controls').hidden=true;$('ai-model-status').textContent='Browser model unloaded.';$('ai-stop-model').disabled=true;if(!busy&&!loadController){$('ai-load-model').disabled=!navigator.gpu;$('ai-browser-model').disabled=false;}});
+  $('ai-stop-model').addEventListener('click',()=>{loadController?.abort();operation?.abort();browserSession?.dispose();browserSession=null;blueprintReader.cancel();clearReview();$('ai-controls').hidden=true;$('ai-model-status').textContent='Browser model unloaded.';$('ai-stop-model').disabled=true;if(!busy&&!loadController){$('ai-load-model').disabled=unavailable();$('ai-browser-model').disabled=false;}});
 }
 {
   $('ai-goal').addEventListener('input',()=>{blueprintReader.cancel();clearReview();setBusy(busy);status('')});
